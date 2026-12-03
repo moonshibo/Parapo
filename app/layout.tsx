@@ -7,7 +7,7 @@ export const metadata: Metadata = {title:'Parapo', description:'Plan a local com
 export const viewport: Viewport = {themeColor:'#182e26'}
 
 export default function Layout({children}:{children:React.ReactNode}) {
-  return <html lang="en"><body>{children}</body></html>
+  return <html lang="en"><body><a className="skip" href="#content">Skip to content</a>{children}<footer className="policy-links"><a href="/privacy">Privacy and account deletion</a><a href="/terms">Terms of use</a></footer></body></html>
 }
 
 

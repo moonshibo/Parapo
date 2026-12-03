@@ -36,7 +36,7 @@ export default function Suggest() {
     } catch {setResult('Could not submit. Try again.')}
     finally {setBusy(false)}
   }
-  return <><Header active="suggest"/><main className="shell narrow">
+  return <><Header active="suggest"/><main id="content" tabIndex={-1} className="shell narrow">
     <div className="page-title"><span className="section-icon"><Signpost size={22}/></span><h1>Suggest a route</h1><p>Tell us where riders board, what the signboard says, and where to get off.</p></div>
     <section className="card form-card">{loading?<p>Checking your session…</p>:!user?<Account returnTo="/suggest"/>:
       <form className="stack" onSubmit={submit}>
@@ -50,7 +50,7 @@ export default function Suggest() {
         <label>Alias or signboard <input name="alias" maxLength={80} placeholder="Optional"/></label>
         <label>How do you get there? <textarea name="path_description" required maxLength={2000} rows={4} placeholder="Where do you board? Which streets, transfers, or signs should riders look for?"/></label>
         <label>Landmarks in order <textarea name="landmarks" required maxLength={2000} rows={4} placeholder={'Starting landmark\nDrop-off landmark'}/><small>Enter one landmark per line.</small></label>
-        <button className="primary" disabled={busy}>{busy?'Submitting…':'Submit for review'}<ArrowRight size={18}/></button>
+        <p>Share public landmarks only. Leave out names, private addresses and phone numbers. Read the <a href="/terms">terms of use</a>.</p><label className="check-row"><input type="checkbox" required/>I agree that the team may review and publish my route details.</label><button className="primary" disabled={busy}>{busy?'Submitting…':'Submit for review'}<ArrowRight size={18}/></button>
         {result&&<p role="status" className="notice">{result}</p>}
       </form>}
     </section>

@@ -74,3 +74,5 @@ Optional rail integration accepts an operator-authorized combined GTFS-Realtime 
 ## Rail station routing
 
 Both sample and Supabase modes include LRT-1, LRT-2, and MRT-3 station data. The planner considers stations in travel order, uses the exact boarding station if the origin is within 80 m, and minimizes the combined distances to boarding and from the exit. Station pins and track lines are approximate. Walking distance is straight-line and varies by entrance. Try LRT-2 Marikina–Pasig to Isetann Cinerama to check that Parapo selects Recto.
+
+Before public launch, set PROJECT_OPERATOR_NAME and PRIVACY_CONTACT_EMAIL to the responsible operator and monitored inbox, apply migration 202612030003 and allow the /privacy auth redirect. Assign an operator to check account_deletion_requests in Supabase, review submissions and private evidence for personal data, remove or transfer owned storage objects, delete the auth account, and confirm fulfillment with the requester. Review hosting log and backup retention and any dashboard-enabled analytics before publishing the privacy notice.

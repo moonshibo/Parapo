@@ -112,7 +112,7 @@ export default function Admin() {
     void list().catch(()=>{if(current)setError('Could not load the review queue.')})
     return ()=>{current=false}
   },[user])
-  return <><Header active="admin"/><main className="shell narrow">
+  return <><Header active="admin"/><main id="content" tabIndex={-1} className="shell narrow">
     <div className="page-title"><span className="section-icon"><ShieldCheck size={22}/></span><h1>Review suggestions</h1><p>Check local route details before publishing them to the planner.</p></div>
     {loading?<p>Checking your session…</p>:!user?<section className="card form-card"><Account returnTo="/admin"/></section>:<>
       <div className="account-row"><p className="muted">Signed in as {user.email}</p><button type="button" className="sample-link" onClick={()=>void supabase?.auth.signOut()}>Sign out</button></div>

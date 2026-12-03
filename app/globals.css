@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap');
+
 
 @tailwind base;
 @tailwind components;
@@ -127,3 +127,5 @@ nav{gap:0}nav a{padding:7px;font-size:12px}nav svg{display:none}
 .commute-map .leaflet-control-zoom a{width:38px;height:38px;line-height:38px;color:#253b4e}
 
 .corridor-notes{max-width:72rem;margin:1rem auto;padding:1rem;background:white;border-radius:1rem}.corridor-notes summary{cursor:pointer;font-weight:650}.corridor-notes p{margin-top:.75rem}
+
+.skip{position:fixed;top:-8rem;left:1rem;z-index:9999;padding:1rem;background:white}.skip:focus{top:1rem}.policy-links{justify-content:center;flex-wrap:wrap}.policy-links a,.stack a{text-decoration:underline}input::placeholder,textarea::placeholder{color:#516158}

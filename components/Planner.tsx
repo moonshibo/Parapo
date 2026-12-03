@@ -198,7 +198,7 @@ export default function Planner() {
   const displayOrigin=originPlace?.point ?? search?.from.point
   const displayDestination=destinationPlace?.point ?? search?.to.point
 
-  return <><Header/><main className="shell">
+  return <><Header/><main id="content" tabIndex={-1} className="shell">
     <section className="intro">
       <div className="intro-copy"><div className="eyebrow"><span/> LOCAL COMMUTE PLANNER</div>
         <h1>Alam mo na<br/>kung <em>saan sasakay.</em></h1>
