@@ -1,0 +1,837 @@
+[
+  {
+    "id": "demo-1",
+    "name": "SM City Taytay → Cubao",
+    "alias": "Cubao",
+    "mode": "jeep",
+    "fare_estimate": 40,
+    "points": [
+      [
+        121.1372,
+        14.5586
+      ],
+      [
+        121.132,
+        14.576
+      ],
+      [
+        121.119,
+        14.59
+      ],
+      [
+        121.092,
+        14.588
+      ],
+      [
+        121.078,
+        14.59
+      ],
+      [
+        121.063,
+        14.606
+      ],
+      [
+        121.0568,
+        14.6193
+      ]
+    ],
+    "stops": [
+      [
+        "SM City Taytay",
+        "Confirm the Cubao-bound loading area near the mall.",
+        [
+          121.1372,
+          14.5586
+        ]
+      ],
+      [
+        "Tikling",
+        "Check the Taytay-bound and Cubao-bound sides near the junction.",
+        [
+          121.132,
+          14.576
+        ]
+      ],
+      [
+        "Rosario",
+        "Look for the Rosario crossing on Ortigas Avenue.",
+        [
+          121.092,
+          14.588
+        ]
+      ],
+      [
+        "SM City Cubao",
+        "Confirm the drop-off near P. Tuazon Boulevard.",
+        [
+          121.0568,
+          14.6193
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "demo-2",
+    "name": "Cubao → Tikling → SM City Taytay",
+    "alias": "Taytay",
+    "mode": "jeep",
+    "fare_estimate": 40,
+    "points": [
+      [
+        121.0568,
+        14.6193
+      ],
+      [
+        121.063,
+        14.606
+      ],
+      [
+        121.078,
+        14.59
+      ],
+      [
+        121.092,
+        14.588
+      ],
+      [
+        121.119,
+        14.59
+      ],
+      [
+        121.132,
+        14.576
+      ],
+      [
+        121.1372,
+        14.5586
+      ]
+    ],
+    "stops": [
+      [
+        "SM City Cubao",
+        "Ask for the Taytay jeep around P. Tuazon or the Araneta jeep terminal.",
+        [
+          121.0568,
+          14.6193
+        ]
+      ],
+      [
+        "Rosario",
+        "Look for the crossing on Ortigas Avenue.",
+        [
+          121.092,
+          14.588
+        ]
+      ],
+      [
+        "Tikling",
+        "Confirm where the driver can stop near Tikling Junction.",
+        [
+          121.132,
+          14.576
+        ]
+      ],
+      [
+        "SM City Taytay",
+        "Ask to get off near the mall entrance.",
+        [
+          121.1372,
+          14.5586
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "demo-3",
+    "name": "SM City Taytay → Taytay Tiangge",
+    "alias": "Taytay Tiangge",
+    "mode": "jeep",
+    "fare_estimate": 15,
+    "points": [
+      [
+        121.1372,
+        14.5586
+      ],
+      [
+        121.1375,
+        14.5628
+      ],
+      [
+        121.1357,
+        14.5684
+      ]
+    ],
+    "stops": [
+      [
+        "SM City Taytay",
+        "Check for a jeep going toward Taytay Tiangge.",
+        [
+          121.1372,
+          14.5586
+        ]
+      ],
+      [
+        "Taytay Tiangge",
+        "Confirm the entrance closest to the stalls.",
+        [
+          121.1357,
+          14.5684
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "demo-tricycle",
+    "name": "SM City Taytay → Taytay Tiangge",
+    "alias": "Taytay Tiangge",
+    "mode": "tricycle",
+    "fare_estimate": 35,
+    "points": [
+      [
+        121.1372,
+        14.5586
+      ],
+      [
+        121.1375,
+        14.5628
+      ],
+      [
+        121.1357,
+        14.5684
+      ]
+    ],
+    "stops": [
+      [
+        "SM City Taytay",
+        "Example only. Ask locally if a tricycle can pick up near the mall.",
+        [
+          121.1372,
+          14.5586
+        ]
+      ],
+      [
+        "Taytay Tiangge",
+        "Example only. Agree on the entrance and fare before riding.",
+        [
+          121.1357,
+          14.5684
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "sample-crossing",
+    "name": "Crossing / Shaw via Tikling",
+    "alias": "CROSSING",
+    "mode": "jeep",
+    "fare_estimate": null,
+    "points": [
+      [
+        121.1357,
+        14.5684
+      ],
+      [
+        121.132,
+        14.576
+      ],
+      [
+        121.131,
+        14.572
+      ],
+      [
+        121.119,
+        14.586
+      ],
+      [
+        121.098,
+        14.588
+      ],
+      [
+        121.079,
+        14.589
+      ],
+      [
+        121.063,
+        14.584
+      ],
+      [
+        121.062,
+        14.575
+      ],
+      [
+        121.053,
+        14.581
+      ]
+    ],
+    "stops": [
+      [
+        "Taytay Tiangge",
+        "From Tiangge, use the footbridge to the highway-bound loading side. Confirm the vehicle goes via Tikling. Look for CROSSING / SHAW. An I.P.I. sign can serve Junction but confirm before boarding for Shaw. Ask whether the vehicle is a jeep or minibus.",
+        [
+          121.1357,
+          14.5684
+        ]
+      ],
+      [
+        "Tikling",
+        "Check the Taytay-bound and Cubao-bound sides near the junction.",
+        [
+          121.132,
+          14.576
+        ]
+      ],
+      [
+        "Sierra Valley",
+        "Ask for the Ortigas Avenue Extension entrance and confirm the unloading side.",
+        [
+          121.131,
+          14.572
+        ]
+      ],
+      [
+        "Cainta Junction / Big R",
+        "Tell the driver which corner you need. Big R and the Brookside side are different drop-off points near the intersection.",
+        [
+          121.119,
+          14.586
+        ]
+      ],
+      [
+        "Lifehomes / Jennys",
+        "Confirm the loading stop closest to your side of Ortigas Avenue Extension.",
+        [
+          121.098,
+          14.588
+        ]
+      ],
+      [
+        "I.P.I. / Ortigas–C5",
+        "Confirm the unloading area before crossing C5.",
+        [
+          121.079,
+          14.589
+        ]
+      ],
+      [
+        "Onyx / Meralco Avenue",
+        "For Cyberscape Gamma, confirm the Onyx unloading point and walk to the building.",
+        [
+          121.063,
+          14.584
+        ]
+      ],
+      [
+        "Capitol Commons / Estancia area",
+        "Ask which authorized stop serves Capitol Commons. Confirm diversions before boarding.",
+        [
+          121.062,
+          14.575
+        ]
+      ],
+      [
+        "EDSA Shaw Crossing",
+        "Ask for the designated Crossing unloading area.",
+        [
+          121.053,
+          14.581
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "sample-quiapo",
+    "name": "RRCG / G-Liner to Quiapo",
+    "alias": "QUIAPO",
+    "mode": "bus",
+    "fare_estimate": null,
+    "points": [
+      [
+        121.153,
+        14.526
+      ],
+      [
+        121.1357,
+        14.5684
+      ],
+      [
+        121.132,
+        14.576
+      ],
+      [
+        121.131,
+        14.572
+      ],
+      [
+        121.119,
+        14.586
+      ],
+      [
+        121.098,
+        14.588
+      ],
+      [
+        121.079,
+        14.589
+      ],
+      [
+        121.061,
+        14.591
+      ],
+      [
+        121.05,
+        14.601
+      ],
+      [
+        121.017,
+        14.604
+      ],
+      [
+        121.005,
+        14.601
+      ],
+      [
+        120.992,
+        14.6
+      ],
+      [
+        120.983,
+        14.603
+      ]
+    ],
+    "stops": [
+      [
+        "Angono town proper",
+        "Confirm highway boarding and the destination signboard.",
+        [
+          121.153,
+          14.526
+        ]
+      ],
+      [
+        "Taytay Tiangge",
+        "From Tiangge, use the footbridge to the highway-bound loading side. Confirm the vehicle goes via Tikling. Look for QUIAPO on RRCG (often yellow) or G-Liner.",
+        [
+          121.1357,
+          14.5684
+        ]
+      ],
+      [
+        "Tikling",
+        "Check the Taytay-bound and Cubao-bound sides near the junction.",
+        [
+          121.132,
+          14.576
+        ]
+      ],
+      [
+        "Sierra Valley",
+        "Ask for the Ortigas Avenue Extension entrance and confirm the unloading side.",
+        [
+          121.131,
+          14.572
+        ]
+      ],
+      [
+        "Cainta Junction / Big R",
+        "Tell the driver which corner you need. Big R and the Brookside side are different drop-off points near the intersection.",
+        [
+          121.119,
+          14.586
+        ]
+      ],
+      [
+        "Lifehomes / Jennys",
+        "Confirm the loading stop closest to your side of Ortigas Avenue Extension.",
+        [
+          121.098,
+          14.588
+        ]
+      ],
+      [
+        "I.P.I. / Ortigas–C5",
+        "Confirm the unloading area before crossing C5.",
+        [
+          121.079,
+          14.589
+        ]
+      ],
+      [
+        "Robinsons Galleria",
+        "Ask the conductor for the authorized unloading stop nearest Robinsons Galleria.",
+        [
+          121.061,
+          14.591
+        ]
+      ],
+      [
+        "Greenhills, San Juan",
+        "Ask the conductor for the authorized unloading stop nearest Greenhills, San Juan.",
+        [
+          121.05,
+          14.601
+        ]
+      ],
+      [
+        "V. Mapa",
+        "Ask the conductor for the authorized unloading stop nearest V. Mapa.",
+        [
+          121.017,
+          14.604
+        ]
+      ],
+      [
+        "Pureza",
+        "Ask the conductor for the authorized unloading stop nearest Pureza.",
+        [
+          121.005,
+          14.601
+        ]
+      ],
+      [
+        "Legarda",
+        "Ask the conductor for the authorized unloading stop nearest Legarda.",
+        [
+          120.992,
+          14.6
+        ]
+      ],
+      [
+        "Isetann / Quiapo",
+        "Ask the conductor for the authorized unloading stop nearest Isetann / Quiapo.",
+        [
+          120.983,
+          14.603
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "sample-bayan",
+    "name": "Taytay Bayan to Parola / Cainta",
+    "alias": "PAROLA / CAINTA",
+    "mode": "jeep",
+    "fare_estimate": null,
+    "points": [
+      [
+        121.1357,
+        14.5684
+      ],
+      [
+        121.132,
+        14.559
+      ],
+      [
+        121.115,
+        14.579
+      ]
+    ],
+    "stops": [
+      [
+        "Taytay Tiangge",
+        "Choose the Taytay Loob / Bayan side. Look for PAROLA or CAINTA and ask “Dadaan po sa Taytay Doctors?”",
+        [
+          121.1357,
+          14.5684
+        ]
+      ],
+      [
+        "Taytay Doctors",
+        "Confirm the hospital entrance with the driver.",
+        [
+          121.132,
+          14.559
+        ]
+      ],
+      [
+        "Parola, Cainta",
+        "Confirm the stop on Parola with the driver.",
+        [
+          121.115,
+          14.579
+        ]
+      ]
+    ]
+  },
+  {
+    "id": "sample-tropical",
+    "name": "Tropical via Tikling",
+    "alias": "TROPICAL",
+    "mode": "jeep",
+    "stops": [
+      [
+        "Angono town proper",
+        "Confirm highway boarding and the destination signboard.",
+        [
+          121.153,
+          14.526
+        ]
+      ],
+      [
+        "Taytay Tiangge",
+        "From Tiangge, use the footbridge to the highway-bound loading side. Confirm the vehicle goes via Tikling. Look for QUIAPO on RRCG (often yellow) or G-Liner.",
+        [
+          121.1357,
+          14.5684
+        ]
+      ],
+      [
+        "Tikling",
+        "Check the Taytay-bound and Cubao-bound sides near the junction.",
+        [
+          121.132,
+          14.576
+        ]
+      ],
+      [
+        "Sierra Valley",
+        "Ask for the Ortigas Avenue Extension entrance and confirm the unloading side.",
+        [
+          121.131,
+          14.572
+        ]
+      ],
+      [
+        "Cainta Junction / Big R",
+        "Tell the driver which corner you need. Big R and the Brookside side are different drop-off points near the intersection.",
+        [
+          121.119,
+          14.586
+        ]
+      ],
+      [
+        "Tropical / Sta. Lucia",
+        "Walk to the Marikina–Pasig station entrance via designated crossings.",
+        [
+          121.103,
+          14.619
+        ]
+      ]
+    ],
+    "fare_estimate": null,
+    "points": [
+      [
+        121.153,
+        14.526
+      ],
+      [
+        121.1357,
+        14.5684
+      ],
+      [
+        121.132,
+        14.576
+      ],
+      [
+        121.131,
+        14.572
+      ],
+      [
+        121.119,
+        14.586
+      ],
+      [
+        121.103,
+        14.619
+      ]
+    ]
+  },
+  {
+    "id": "sierra-junction",
+    "name": "Junction via Sierra Valley",
+    "alias": "Junction",
+    "mode": "jeep",
+    "stops": [
+      [
+        "Tikling",
+        "Check the Taytay-bound and Cubao-bound sides near the junction.",
+        [
+          121.132,
+          14.576
+        ]
+      ],
+      [
+        "Sierra Valley",
+        "Ask for the Ortigas Avenue Extension entrance and confirm the unloading side.",
+        [
+          121.131,
+          14.572
+        ]
+      ],
+      [
+        "Cainta Junction / Big R",
+        "Tell the driver which corner you need. Big R and the Brookside side are different drop-off points near the intersection.",
+        [
+          121.119,
+          14.586
+        ]
+      ]
+    ],
+    "fare_estimate": null,
+    "points": [
+      [
+        121.132,
+        14.576
+      ],
+      [
+        121.131,
+        14.572
+      ],
+      [
+        121.119,
+        14.586
+      ]
+    ]
+  },
+  {
+    "id": "sierra-cubao",
+    "name": "Cubao via Sierra Valley",
+    "alias": "Cubao",
+    "mode": "jeep",
+    "stops": [
+      [
+        "Tikling",
+        "Check the Taytay-bound and Cubao-bound sides near the junction.",
+        [
+          121.132,
+          14.576
+        ]
+      ],
+      [
+        "Sierra Valley",
+        "Ask for the Ortigas Avenue Extension entrance and confirm the unloading side.",
+        [
+          121.131,
+          14.572
+        ]
+      ],
+      [
+        "Cainta Junction / Big R",
+        "Tell the driver which corner you need. Big R and the Brookside side are different drop-off points near the intersection.",
+        [
+          121.119,
+          14.586
+        ]
+      ]
+    ],
+    "fare_estimate": null,
+    "points": [
+      [
+        121.132,
+        14.576
+      ],
+      [
+        121.131,
+        14.572
+      ],
+      [
+        121.119,
+        14.586
+      ]
+    ]
+  },
+  {
+    "id": "bgc-tikling",
+    "name": "Metrolink toward Robinsons Antipolo",
+    "alias": "Robinsons Antipolo",
+    "mode": "bus",
+    "stops": [
+      [
+        "BGC / C5 near Hotel 101 Fort",
+        "Confirm the Metrolink loading side along C5.",
+        [
+          121.061,
+          14.545
+        ]
+      ],
+      [
+        "Tikling",
+        "Check the Taytay-bound and Cubao-bound sides near the junction.",
+        [
+          121.132,
+          14.576
+        ]
+      ]
+    ],
+    "fare_estimate": null,
+    "points": [
+      [
+        121.061,
+        14.545
+      ],
+      [
+        121.132,
+        14.576
+      ]
+    ]
+  },
+  {
+    "id": "tikling-sm",
+    "name": "SM Taytay via highway",
+    "alias": "SM Taytay",
+    "mode": "jeep",
+    "stops": [
+      [
+        "Tikling",
+        "Check the Taytay-bound and Cubao-bound sides near the junction.",
+        [
+          121.132,
+          14.576
+        ]
+      ],
+      [
+        "SM City Taytay",
+        "Confirm the Cubao-bound loading area near the mall.",
+        [
+          121.1372,
+          14.5586
+        ]
+      ]
+    ],
+    "fare_estimate": null,
+    "points": [
+      [
+        121.132,
+        14.576
+      ],
+      [
+        121.1372,
+        14.5586
+      ]
+    ]
+  },
+  {
+    "id": "lrt2-west",
+    "name": "LRT-2 westbound to Recto",
+    "alias": "Recto",
+    "mode": "rail",
+    "stops": [
+      [
+        "Marikina–Pasig LRT-2",
+        "Enter the westbound platform toward Recto.",
+        [
+          121.102,
+          14.621
+        ]
+      ],
+      [
+        "Legarda LRT-2",
+        "Exit at Legarda station.",
+        [
+          120.992,
+          14.6007
+        ]
+      ]
+    ],
+    "fare_estimate": null,
+    "points": [
+      [
+        121.102,
+        14.621
+      ],
+      [
+        120.992,
+        14.6007
+      ]
+    ]
+  }
+]

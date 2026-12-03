@@ -1,0 +1,264 @@
+'use client'
+import { FormEvent,useEffect,useMemo,useState } from 'react'
+import dynamic from 'next/dynamic'
+import Link from 'next/link'
+import { ArrowDownUp,ArrowRight,BusFront,Footprints,LocateFixed,MapPin,Navigation,Route as RouteIcon,Signpost,Clock3 } from 'lucide-react'
+import Header from './Header'
+import { connections,corridorDistance,demoPlaces,demoRoutes,findTrips,meters,modes,pointFromText,sampleNearby,type Point,type Place,type Route } from '../lib/planner'
+import { railPlaces,railRoutes } from '../lib/rail'
+import { supabase } from '../lib/supabase'
+
+const Map = dynamic(()=>import('./CommuteMap'),{ssr:false,loading:()=> <div className="commute-map map-loading">Loading map…</div>})
+function fareLabel(t: ReturnType<typeof findTrips>[number]) {
+  if (t.route.id === 'sample-quiapo' && t.board[0] === 'Taytay Tiangge') {
+    const fares: Record<string, number> = {'Cainta Junction / Big R':20,'Lifehomes / Jennys':25,'Isetann / Quiapo':75}
+    if (fares[t.exit[0]]) return peso.format(fares[t.exit[0]]) + ' (rider reported)'
+  }
+  if (['sample-crossing','sample-bayan'].includes(t.route.id)) {
+    const regular = 14 + 2 * Math.max(0, Math.ceil(t.ride / 1000) - 4)
+    return '~' + peso.format(regular) + ' regular / ~' + peso.format(regular * .8) + ' student (traditional jeep estimate)'
+  }
+  if(t.route.mode==='rail') return 'Check station fare'
+  return t.route.fare_estimate === null ? 'Confirm fare on board' : '~' + peso.format(t.route.fare_estimate)
+}
+const peso=new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP',maximumFractionDigits:2,minimumFractionDigits:0})
+const coordinate=(point:Point)=>point.slice().reverse().map(n=>n.toFixed(6)).join(', ')
+
+const placeKey=(name:string)=>name.toLowerCase().trim().replace(/[–-]/g,' ').replace(/\s+/g,' ')
+
+function PlaceField({label,value,placeholder,demo,onChange}:{label:string;value:string;placeholder:string;demo:boolean;onChange:(value:string,place?:Place)=>void}) {
+  const [places,setPlaces]=useState<Place[]>([])
+  const [focused,setFocused]=useState(false)
+  useEffect(()=>{
+    if(!focused) return
+    let current=true
+    const timer=setTimeout(async()=>{
+      const query=value.trim()
+      let local=(demo?[...railPlaces,...demoPlaces]:railPlaces).filter(p=>placeKey(p.name).includes(placeKey(query)))
+      local=local.filter((place,index)=>local.findIndex(p=>p.name===place.name)===index)
+      if(!demo && supabase){
+        const {data}=await supabase.rpc('search_landmarks',{query:query.slice(0,120)})
+        local=[...local,...((data??[]) as Place[])]
+      }
+      if(current) setPlaces(local)
+      if(query.length<3 || local.some(p=>p.name.toLowerCase()===query.toLowerCase())) return
+      try {
+        const response=await fetch('/api/places?q='+encodeURIComponent(query))
+        if(response.ok){
+          const more:Place[]=await response.json()
+          if(current) setPlaces([...local,...more.filter(p=>!local.some(l=>l.name===p.name))])
+        }
+      } catch {}
+    },450)
+    return ()=>{current=false;clearTimeout(timer)}
+  },[value,demo,focused])
+  return <div className="place-field" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setFocused(false)}}>
+    <label>{label}<input required autoComplete="off" value={value} placeholder={placeholder} onFocus={()=>setFocused(true)} onChange={e=>{setPlaces([]);onChange(e.target.value)}} onKeyDown={e=>{if(e.key==='Escape')setFocused(false)}}/></label>
+    {focused && places.length>0 && <div className="place-options" aria-label={label+' suggestions'}>
+      {places.map((place,i)=><button type="button" key={place.name+i} onClick={()=>{onChange(place.name,place);setFocused(false)}}><MapPin size={15}/><span>{place.name}<small>{place.description}</small></span></button>)}
+    </div>}
+  </div>
+}
+
+export default function Planner() {
+  const [preference,setPreference]=useState('direct')
+  const [rail,setRail]=useState<{status:string;arrivals:number[];vehicles:{id:string;point:Point;observed:number}[]}>({status:'unavailable',arrivals:[],vehicles:[]})
+  useEffect(()=>{
+    let active=true
+    async function refresh(){
+      try{
+        const response=await fetch('/api/rail',{cache:'no-store'})
+        if(!response.ok) throw Error()
+        const data=await response.json()
+        if(active)setRail(data)
+      }catch{if(active)setRail({status:'unavailable',arrivals:[],vehicles:[]})}
+    }
+    void refresh()
+    const timer=setInterval(refresh,30000)
+    return ()=>{active=false;clearInterval(timer)}
+  },[])
+  const [demo,setDemo]=useState(!supabase)
+  const [origin,setOrigin]=useState('')
+  const [destination,setDestination]=useState('')
+  const [originPlace,setOriginPlace]=useState<Place>()
+  const [destinationPlace,setDestinationPlace]=useState<Place>()
+  const [pinTarget,setPinTarget]=useState<'origin'|'destination'>()
+  const [search,setSearch]=useState<{from:Place;to:Place;nearby:Route[];onward?:Route[]}>()
+  const [selected,setSelected]=useState('')
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState(false)
+  const [gps,setGps]=useState(false)
+  const [pinRoutes,setPinRoutes]=useState<Route[]>([])
+  useEffect(()=>{
+    if(!originPlace){setPinRoutes([]);return}
+    if(demo){setPinRoutes(sampleNearby(originPlace.point));return}
+    let current=true
+    const [origin_lng,origin_lat]=originPlace.point
+    setPinRoutes([])
+    void supabase!.rpc('nearby_routes',{origin_lng,origin_lat}).then(({data})=>{
+      if(current) setPinRoutes([...((data??[]) as Route[]),...railRoutes])
+    })
+    return ()=>{current=false}
+  },[originPlace,demo])
+  const trips=useMemo(()=>search?findTrips(search.nearby,search.from.point,search.to.point):[],[search])
+  const transfers=useMemo(()=>search?connections(demo?demoRoutes:[...new globalThis.Map([...search.nearby,...(search.onward??[])].map(r=>[r.id,r])).values()],search.from.point,search.to.point).filter(t=>!trips.some(d=>d.route.id===t.onward.route.id || d.route.id===t.inbound.route.id) || t.onward.route.mode==='rail'):[],[demo,search,trips])
+  const railTrip=transfers.find(t=>t.onward.route.mode==='rail')
+  const manilaTime=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit'}).format(new Date())
+  const peak=(manilaTime>='05:30'&&manilaTime<'07:00')||(manilaTime>='16:00'&&manilaTime<'20:00')
+  const transfer=transfers.find(t=>selected===t.inbound.route.id+'|'+t.onward.route.id) ?? (!selected && preference==='rail'?railTrip:undefined)
+  function rideLine(trip: ReturnType<typeof findTrips>[number]): Route {
+    if(trip.route.mode!=='rail') return trip.route
+    const stops=trip.route.stops.slice(trip.route.stops.indexOf(trip.board),trip.route.stops.indexOf(trip.exit)+1)
+    return {...trip.route,stops,points:stops.map(stop=>stop[2])}
+  }
+  const routeLines=useMemo(()=>{
+    if(transfer)return [rideLine(transfer.inbound),rideLine(transfer.onward)]
+    if(search) return trips.length?trips.map(rideLine):search.nearby
+    if(originPlace) return pinRoutes
+    return demo?demoRoutes.slice(0,1):[]
+  },[search,trips,demo,originPlace,pinRoutes,transfer])
+  const walk=search?meters(search.from.point,search.to.point):0
+  const active=trips.find(t=>t.route.id===selected) ?? trips[0]
+
+  async function resolve(value:string,place:Place|undefined,demoMode:boolean) {
+    if(place?.name===value) return place
+    const point=pointFromText(value)
+    if(point) return {name:value,description:'Pinned location',point}
+    let places=[...railPlaces,...demoPlaces].filter((place,index,list)=>list.findIndex(p=>p.name===place.name)===index)
+    if(!demoMode){
+      const {data,error}=await supabase!.rpc('search_landmarks',{query:value.trim().slice(0,120)})
+      if(error) throw error
+      places=[...railPlaces,...((data??[]) as Place[])]
+    }
+    const normalized=placeKey(value)
+    const nameKey=(name:string)=>placeKey(name).replace(/(lrt [12]|mrt 3)/g,'').trim().replace(/\s+/g,' ')
+    if(normalized.includes('isetann')) return railPlaces[railPlaces.length-1]
+    const namedStation=railPlaces.filter(p=>nameKey(p.name)===nameKey(value) && p.name!==railPlaces[railPlaces.length-1].name)
+    if(namedStation.length===1)return namedStation[0]
+    const matching=(places??[]).filter(p=>p.name.toLowerCase().replace(/[–-]/g,' ')===normalized)
+    if(matching.length) return matching[0]
+    const partial=(places??[]).filter(p=>p.name.toLowerCase().replace(/[–-]/g,' ').includes(normalized))
+    if(partial.length===1) return partial[0]
+    if(!partial.length && normalized.length>=3){
+      const response=await fetch('/api/places?q='+encodeURIComponent(normalized))
+      if(response.ok){
+        const matches:Place[]=await response.json()
+        if(matches.length===1)return matches[0]
+      }
+    }
+  }
+
+  async function plan(event:FormEvent) {
+    event.preventDefault()
+    setError('');setBusy(true);setSearch(undefined);setSelected('')
+    try {
+      const [from,to]=await Promise.all([resolve(origin,originPlace,demo),resolve(destination,destinationPlace,demo)])
+      if(!from || !to) {
+        setError('Choose a landmark from the list or pin the location on the map.')
+        return
+      }
+      if(demo) {
+        const nearby=sampleNearby(from.point)
+        setSearch({from,to,nearby})
+      } else {
+        const {data,error:requestError}=await supabase!.rpc('nearby_routes',{origin_lng:from.point[0],origin_lat:from.point[1]})
+        if(requestError) throw requestError
+        const {data:onward,error:onwardError}=await supabase!.rpc('nearby_routes',{origin_lng:to.point[0],origin_lat:to.point[1]})
+        if(onwardError) throw onwardError
+        setSearch({from,to,nearby:[...((data??[]) as Route[]),...railRoutes],onward:(onward??[]) as Route[]})
+      }
+    } catch {
+      setError('Route search is temporarily unavailable. Try again.')
+    } finally {setBusy(false)}
+  }
+
+  function setPoint(target:'origin'|'destination',point:Point,name=coordinate(point)) {
+    setSearch(undefined)
+    const place={name,description:'Pinned location',point}
+    if(target==='origin'){setOrigin(name);setOriginPlace(place)}
+    else {setDestination(name);setDestinationPlace(place)}
+  }
+  function locate() {
+    setError('')
+    if(!navigator.geolocation){setError('Location is unavailable in this browser. Pin your start on the map.');return}
+    setGps(true)
+    navigator.geolocation.getCurrentPosition(({coords})=>{
+      setPoint('origin',[coords.longitude,coords.latitude],'My location')
+      setGps(false)
+    },()=>{setError('Could not get your location. Allow location access or pin your start on the map.');setGps(false)},{timeout:10000})
+  }
+
+  function loadSample(toName:string) {
+    const from=demoPlaces.find(place=>place.name==='SM City Taytay')!
+    const to=demoPlaces.find(place=>place.name===toName)!
+    setSearch(undefined);setError('');setOrigin(from.name);setOriginPlace(from);setDestination(to.name);setDestinationPlace(to)
+  }
+
+  const suggestLink='/suggest?from='+encodeURIComponent(origin)+'&to='+encodeURIComponent(destination)
+  const displayOrigin=originPlace?.point ?? search?.from.point
+  const displayDestination=destinationPlace?.point ?? search?.to.point
+
+  return <><Header/><main className="shell">
+    <section className="intro">
+      <div className="intro-copy"><div className="eyebrow"><span/> LOCAL COMMUTE PLANNER</div>
+        <h1>Alam mo na<br/>kung <em>saan sasakay.</em></h1>
+        <p>Find your ride, know where to get off, and get the exact words to tell the driver.</p>
+      </div>
+      <div className="intro-art" aria-hidden="true"><div className="art-ring one"/><div className="art-ring two"/><div className="art-icon"><BusFront size={86} strokeWidth={1.4}/></div><div className="art-pin"><MapPin size={25}/></div><div className="art-walk"><Footprints size={21}/></div></div>
+    </section>
+    <div className="workspace">
+      <section className="card trip-card">
+        <h2><span className="section-icon"><Navigation size={18}/></span> Plan your trip</h2>
+        <p className="muted">Search landmarks or select a point on the map.</p>
+        <form onSubmit={plan} className="trip-form">
+          <div className="locations">
+            <PlaceField label="From" value={origin} demo={demo} placeholder="e.g. SM City Taytay" onChange={(v,p)=>{setSearch(undefined);setOrigin(v);setOriginPlace(p)}}/>
+            <button type="button" className="swap" aria-label="Swap start and destination" onClick={()=>{setSearch(undefined);setOrigin(destination);setDestination(origin);setOriginPlace(destinationPlace);setDestinationPlace(originPlace)}}><ArrowDownUp size={16}/></button>
+            <PlaceField label="To" value={destination} demo={demo} placeholder="e.g. SM City Cubao" onChange={(v,p)=>{setSearch(undefined);setDestination(v);setDestinationPlace(p)}}/>
+          </div>
+          <label>Trip preference <select value={preference} onChange={e=>{setPreference(e.target.value);setSelected('')}}><option value="direct">Fewer transfers</option><option value="rail">Prefer rail to reduce road travel</option></select></label><div className="form-tools"><button type="button" onClick={locate} disabled={gps}><LocateFixed size={15}/>{gps?'Locating…':'Use my location'}</button>
+          <button type="button" aria-pressed={pinTarget==='origin'} onClick={()=>setPinTarget(pinTarget==='origin'?undefined:'origin')}>Pin start</button>
+          <button type="button" aria-pressed={pinTarget==='destination'} onClick={()=>setPinTarget(pinTarget==='destination'?undefined:'destination')}>Pin destination</button></div>
+          {pinTarget && <p className="hint" role="status">Click the map to mark your {pinTarget==='origin'?'starting point':'destination'}.</p>}
+          {error && <div role="alert" className="notice"><p>{error}</p><Link href={suggestLink}>Suggest this trip <ArrowRight size={14}/></Link></div>}
+          <button className="primary" disabled={busy} type="submit">{busy?'Finding routes…':'Find my route'}<ArrowRight size={18}/></button>
+        </form>
+        {demo && <div className="sample-links">
+          <button type="button" className="sample-link" onClick={()=>loadSample('SM City Cubao')}>Try Taytay → Cubao <ArrowRight size={14}/></button>
+          <button type="button" className="sample-link" onClick={()=>loadSample('Taytay Tiangge')}>Compare rides to Tiangge <ArrowRight size={14}/></button>
+        </div>}
+        {supabase && <label className="demo-toggle"><input type="checkbox" disabled={busy} checked={demo} onChange={e=>{setDemo(e.target.checked);setSearch(undefined);setOrigin('');setDestination('');setOriginPlace(undefined);setDestinationPlace(undefined);setError('')}}/> Show sample routes</label>}
+      </section>
+      <section className="card map-card">
+        <div className="map-heading"><h2><span className="section-icon"><MapPin size={19}/></span> Route map</h2><span className="map-status"><i/>{demo?'Sample coverage':'Verified routes'}</span></div>
+        <Map vehicles={rail.vehicles} origin={displayOrigin} destination={displayDestination} routes={routeLines} onPin={point=>{if(pinTarget){setPoint(pinTarget,point);setPinTarget(undefined)}}}/>
+        <div className="map-caption"><span><i className="legend-start"/> Start</span><span><i className="legend-end"/> Destination</span><span><i className="legend-line"/> Route path</span></div>
+      </section>
+    </div>
+    {search ? <section className="card results" aria-live="polite">
+      <h2><span className="section-icon"><RouteIcon size={18}/></span> Trip options</h2>
+      <p className="muted">{search.from.name} → {search.to.name}</p>
+      {demo&&<p className="notice">Needs review · Sample paths, stops and fares are illustrative. Confirm locally before riding.</p>}
+      {search.nearby.filter(r=>!trips.some(t=>t.route.id===r.id) && Number.isFinite(corridorDistance(r,search.from.point,search.to.point))).map(r=><p key={r.id} className="notice">{r.name} passes near the destination pin. Boarding and unloading points need confirmation.</p>)}
+      {railTrip && <p className="hint">{peak?'Within your reported Ortigas rush-hour window. ':''}The Quiapo bus offers a single ride where available. The Tropical jeep and LRT-2 option reduces time on Ortigas Avenue Extension. Traffic conditions are unmeasured.</p>}
+      {transfers.slice(0,8).map(t=><button className="option" key={t.inbound.route.id+t.onward.route.id} onClick={()=>setSelected(t.inbound.route.id+'|'+t.onward.route.id)}>Via {t.inbound.exit[0]} · {t.inbound.route.alias} → {t.onward.route.alias}</button>)}
+      {!trips.length && <div className="notice"><p>No direct ride in the available data connects these points within 1.2 km of boarding and drop-off.</p><Link href={'/suggest?from='+encodeURIComponent(search.from.name)+'&to='+encodeURIComponent(search.to.name)}>Suggest this trip <ArrowRight size={15}/></Link></div>}
+      <div className="comparison">
+        {trips.map(t=><button key={t.route.id} className={(selected ? t.route.id===selected : active?.route.id===t.route.id)?'option chosen':'option'} onClick={()=>setSelected(t.route.id)}><BusFront size={18}/><strong>{modes[t.route.mode]}</strong><span>{t.route.name}{t.route.mode==='rail' ? ' · Exit at '+t.exit[0] : ''}</span><small><Clock3 size={13}/> ~{t.minutes} min · {fareLabel(t)}</small></button>)}
+        <button className={selected==='walk'||!trips.length?'option chosen':'option'} onClick={()=>setSelected('walk')}><Footprints size={18}/><strong>Walk only</strong><span>{walk>2000?'Long walk · check local crossings':(walk/1000).toFixed(1)+' km direct'}</span><small><Clock3 size={13}/> ~{Math.max(1,Math.ceil(walk/75))} min · ₱0</small></button>
+      </div>
+      {(['jeep','tricycle'] as const).filter(mode=>!trips.some(t=>t.route.mode===mode)).map(mode=><p key={mode} className="hint">No {demo?'sample':'verified'} {modes[mode].toLowerCase()} match for this trip.</p>)}
+      {transfer ? <ol className="steps"><li>Board {transfer.inbound.route.name} at {transfer.inbound.board[0]}.</li><li>Get off at {transfer.inbound.exit[0]}. Walk to {transfer.onward.board[0]} (about {Math.round(transfer.onward.first)} m straight-line).</li><li>Take {transfer.onward.route.name} to {transfer.onward.exit[0]}. {transfer.onward.route.mode==='rail' && (transfer.onward.route.id==='lrt-2-1' && transfer.onward.board[0]==='LRT-2 Marikina–Pasig' && rail.arrivals.length?'Next westbound train at Marikina–Pasig: '+new Date(rail.arrivals[0]*1000).toLocaleTimeString('en-PH',{timeZone:'Asia/Manila'}):'Live train arrival unavailable.')}</li><li>Continue to {search.to.name}.</li></ol> : selected==='walk'||!active ? <ol className="steps"><li><strong>Walk to {search.to.name}</strong><p>{search.to.description} Walk estimates use straight-line distance. Follow available sidewalks and crossings.</p></li><li><strong>Arrive at {search.to.name}</strong></li></ol> :
+        <ol className="steps">
+          <li><strong>Walk to {active.board[0]}</strong><p>{active.board[1]} About {Math.round(active.first)} m direct.</p></li>
+          <li><strong>Ride {modes[active.route.mode].toLowerCase()} to {active.exit[0]}</strong><p>{active.exit[1]}</p><span className="driver">Say: “{active.exit[0]} po. Pababa po doon.”</span></li>
+          <li><strong>Walk to {search.to.name}</strong><p>{search.to.description} About {Math.round(active.last)} m direct.</p></li>
+          <li><strong>Arrive at {search.to.name}</strong></li>
+        </ol>}
+      <p className="hint">Times use approximate walk and ride speeds. Fares are estimates.</p>
+    </section>:demo&&<p className="demo-note">Sample routes are for review. Confirm the path, stops and fare before riding.</p>}
+    <aside className="community"><span className="section-icon"><Signpost size={21}/></span><div><strong>May alam kang ruta?</strong><p>Share a missing route, landmark, fare, or rail connection for the team to check.</p></div><Link href={suggestLink}>Suggest a route <ArrowRight size={16}/></Link></aside>
+    <details className="corridor-notes"><summary>Taytay boarding and fare guide</summary><p>Highway via Tikling serves Ortigas Avenue Extension. For Antipolo Simbahan, ask to get off at Tiangge bukana, use the pedestrian crossing and look for the large TAYTAY TERMINAL sign. Confirm the Antipolo loading bay there.</p><p>Loob means Taytay Bayan. For Pasig Palengke, ask the minibus crew whether the trip passes Bayan. For Taytay Doctors, confirm a PAROLA / CAINTA jeep passes the hospital.</p><p>Sample pins and distances are approximate. Traditional jeep estimates use ₱14 for the first 4 km and ₱2 per additional km. A 20% student discount gives ₱11.20 before matrix rounding. Modern jeepneys and minibuses have separate rates. Check the posted fare matrix.</p></details>
+    <footer>Parapo <span>Built for everyday commutes in the Philippines.</span></footer>
+  </main></>
+}
