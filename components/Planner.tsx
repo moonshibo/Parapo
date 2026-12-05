@@ -3,11 +3,17 @@ import { FormEvent,useEffect,useMemo,useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { ArrowDownUp,ArrowRight,BusFront,Footprints,LocateFixed,MapPin,Navigation,Route as RouteIcon,Signpost,Clock3 } from 'lucide-react'
+import {tripLines} from '../lib/trip-lines'
+import {RideGuide} from './RideGuide'
+import TripScreen from './TripScreen'
+import {stationLandmarkMatch} from '../lib/mrt-landmarks'
 import Header from './Header'
+import ExampleRides from './ExampleRides'
 import { connections,corridorDistance,demoPlaces,demoRoutes,findTrips,meters,modes,pointFromText,sampleNearby,type Point,type Place,type Route } from '../lib/planner'
 import { railPlaces,railRoutes } from '../lib/rail'
 import { supabase } from '../lib/supabase'
 
+const LiveMap=dynamic(()=>import("./LiveMap"),{ssr:false})
 const Map = dynamic(()=>import('./CommuteMap'),{ssr:false,loading:()=> <div className="commute-map map-loading">Loading map…</div>})
 function fareLabel(t: ReturnType<typeof findTrips>[number]) {
   if (t.route.id === 'sample-quiapo' && t.board[0] === 'Taytay Tiangge') {
@@ -34,7 +40,7 @@ function PlaceField({label,value,placeholder,demo,onChange}:{label:string;value:
     let current=true
     const timer=setTimeout(async()=>{
       const query=value.trim()
-      let local=(demo?[...railPlaces,...demoPlaces]:railPlaces).filter(p=>placeKey(p.name).includes(placeKey(query)))
+      let local=[...railPlaces,...demoPlaces].filter(p=>placeKey(p.name).includes(placeKey(query)) || stationLandmarkMatch(p.name,query))
       local=local.filter((place,index)=>local.findIndex(p=>p.name===place.name)===index)
       if(!demo && supabase){
         const {data}=await supabase.rpc('search_landmarks',{query:query.slice(0,120)})
@@ -55,7 +61,7 @@ function PlaceField({label,value,placeholder,demo,onChange}:{label:string;value:
   return <div className="place-field" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setFocused(false)}}>
     <label>{label}<input required autoComplete="off" value={value} placeholder={placeholder} onFocus={()=>setFocused(true)} onChange={e=>{setPlaces([]);onChange(e.target.value)}} onKeyDown={e=>{if(e.key==='Escape')setFocused(false)}}/></label>
     {focused && places.length>0 && <div className="place-options" aria-label={label+' suggestions'}>
-      {places.map((place,i)=><button type="button" key={place.name+i} onClick={()=>{onChange(place.name,place);setFocused(false)}}><MapPin size={15}/><span>{place.name}<small>{place.description}</small></span></button>)}
+      {places.map((place,i)=><button type="button" key={place.name+i} onClick={()=>{onChange(place.name,place);setFocused(false)}}><MapPin size={15}/><span>{place.name}<small>{stationLandmarkMatch(place.name,value)?'Station serving this area · onward travel may be needed':place.description}</small></span></button>)}
     </div>}
   </div>
 }
@@ -83,42 +89,25 @@ export default function Planner() {
   const [originPlace,setOriginPlace]=useState<Place>()
   const [destinationPlace,setDestinationPlace]=useState<Place>()
   const [pinTarget,setPinTarget]=useState<'origin'|'destination'>()
-  const [search,setSearch]=useState<{from:Place;to:Place;nearby:Route[];onward?:Route[]}>()
+  const [search,setSearch]=useState<{from:Place;to:Place;nearby:Route[];onward?:Route[];community?:boolean}>()
   const [selected,setSelected]=useState('')
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
   const [gps,setGps]=useState(false)
-  const [pinRoutes,setPinRoutes]=useState<Route[]>([])
-  useEffect(()=>{
-    if(!originPlace){setPinRoutes([]);return}
-    if(demo){setPinRoutes(sampleNearby(originPlace.point));return}
-    let current=true
-    const [origin_lng,origin_lat]=originPlace.point
-    setPinRoutes([])
-    void supabase!.rpc('nearby_routes',{origin_lng,origin_lat}).then(({data})=>{
-      if(current) setPinRoutes([...((data??[]) as Route[]),...railRoutes])
-    })
-    return ()=>{current=false}
-  },[originPlace,demo])
   const trips=useMemo(()=>search?findTrips(search.nearby,search.from.point,search.to.point):[],[search])
-  const transfers=useMemo(()=>search?connections(demo?demoRoutes:[...new globalThis.Map([...search.nearby,...(search.onward??[])].map(r=>[r.id,r])).values()],search.from.point,search.to.point).filter(t=>!trips.some(d=>d.route.id===t.onward.route.id || d.route.id===t.inbound.route.id) || t.onward.route.mode==='rail'):[],[demo,search,trips])
+  const community=demo || !!search?.community
+  const transfers=useMemo(()=>search?connections(community?demoRoutes:[...new globalThis.Map([...search.nearby,...(search.onward??[])].map(r=>[r.id,r])).values()],search.from.point,search.to.point).filter(t=>!trips.some(d=>d.route.id===t.inbound.route.id && d.route.stops.indexOf(d.exit)<=d.route.stops.indexOf(t.inbound.exit) && d.last<=t.onward.last+150)).filter(t=>!trips.some(d=>d.route.id===t.onward.route.id || d.route.id===t.inbound.route.id) || (t.onward.route.mode==='rail' || (t.inbound.route.id==='parklea-simbahan' && t.onward.route.id==='tikling-binangonan' && t.inbound.exit[0]==='Tikling'))):[],[community,search,trips])
   const railTrip=transfers.find(t=>t.onward.route.mode==='rail')
   const manilaTime=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit'}).format(new Date())
   const peak=(manilaTime>='05:30'&&manilaTime<'07:00')||(manilaTime>='16:00'&&manilaTime<'20:00')
-  const transfer=transfers.find(t=>selected===t.inbound.route.id+'|'+t.onward.route.id) ?? (!selected && preference==='rail'?railTrip:undefined)
-  function rideLine(trip: ReturnType<typeof findTrips>[number]): Route {
-    if(trip.route.mode!=='rail') return trip.route
-    const stops=trip.route.stops.slice(trip.route.stops.indexOf(trip.board),trip.route.stops.indexOf(trip.exit)+1)
-    return {...trip.route,stops,points:stops.map(stop=>stop[2])}
-  }
-  const routeLines=useMemo(()=>{
-    if(transfer)return [rideLine(transfer.inbound),rideLine(transfer.onward)]
-    if(search) return trips.length?trips.map(rideLine):search.nearby
-    if(originPlace) return pinRoutes
-    return demo?demoRoutes.slice(0,1):[]
-  },[search,trips,demo,originPlace,pinRoutes,transfer])
-  const walk=search?meters(search.from.point,search.to.point):0
+  const transfer=transfers.find(t=>selected===t.inbound.route.id+'|'+t.onward.route.id) ?? (!selected?(preference==='rail'?railTrip:undefined) ?? (!trips.length?transfers[0]:undefined):undefined)
   const active=trips.find(t=>t.route.id===selected) ?? trips[0]
+  const routeLines=useMemo(()=>{
+    if(!search || selected==='walk')return []
+    const legs=transfer?[transfer.inbound,transfer.onward]:active?[active]:[]
+    return legs.length?tripLines(legs,community?demoRoutes:[...search.nearby,...(search.onward??[])]):[]
+  },[search,selected,active,transfer,community])
+  const walk=search?meters(search.from.point,search.to.point):0
 
   async function resolve(value:string,place:Place|undefined,demoMode:boolean) {
     if(place?.name===value) return place
@@ -128,7 +117,7 @@ export default function Planner() {
     if(!demoMode){
       const {data,error}=await supabase!.rpc('search_landmarks',{query:value.trim().slice(0,120)})
       if(error) throw error
-      places=[...railPlaces,...((data??[]) as Place[])]
+      places=[...railPlaces,...((data??[]) as Place[]),...demoPlaces]
     }
     const normalized=placeKey(value)
     const nameKey=(name:string)=>placeKey(name).replace(/(lrt [12]|mrt 3)/g,'').trim().replace(/\s+/g,' ')
@@ -165,7 +154,12 @@ export default function Planner() {
         if(requestError) throw requestError
         const {data:onward,error:onwardError}=await supabase!.rpc('nearby_routes',{origin_lng:to.point[0],origin_lat:to.point[1]})
         if(onwardError) throw onwardError
-        setSearch({from,to,nearby:[...((data??[]) as Route[]),...railRoutes],onward:(onward??[]) as Route[]})
+        const nearby=[...((data??[]) as Route[]),...railRoutes]
+        const onwardRoutes=(onward??[]) as Route[]
+        const verified=[...new globalThis.Map([...nearby,...onwardRoutes].map(route=>[route.id,route])).values()]
+        const useCommunity=!findTrips(nearby,from.point,to.point).length && !connections(verified,from.point,to.point).length &&
+          (findTrips(demoRoutes,from.point,to.point).length>0 || connections(demoRoutes,from.point,to.point).length>0)
+        setSearch(useCommunity?{from,to,nearby:sampleNearby(from.point),community:true}:{from,to,nearby,onward:onwardRoutes})
       }
     } catch {
       setError('Route search is temporarily unavailable. Try again.')
@@ -183,9 +177,14 @@ export default function Planner() {
     if(!navigator.geolocation){setError('Location is unavailable in this browser. Pin your start on the map.');return}
     setGps(true)
     navigator.geolocation.getCurrentPosition(({coords})=>{
-      setPoint('origin',[coords.longitude,coords.latitude],'My location')
+      if(coords.accuracy>100){
+        setError('Your device estimates a radius of '+Math.round(coords.accuracy)+' m. Tap Pin start at your actual boarding point, or enable precise location and retry.')
+      }else{
+        setPoint('origin',[coords.longitude,coords.latitude],'My location')
+        setError('')
+      }
       setGps(false)
-    },()=>{setError('Could not get your location. Allow location access or pin your start on the map.');setGps(false)},{timeout:10000})
+    },()=>{setError('Could not get your location. Allow location access or pin your start on the map.');setGps(false)},{enableHighAccuracy:true,maximumAge:0,timeout:20000})
   }
 
   function loadSample(toName:string) {
@@ -200,11 +199,11 @@ export default function Planner() {
 
   return <><Header/><main id="content" tabIndex={-1} className="shell">
     <section className="intro">
-      <div className="intro-copy"><div className="eyebrow"><span/> LOCAL COMMUTE PLANNER</div>
-        <h1>Alam mo na<br/>kung <em>saan sasakay.</em></h1>
-        <p>Find your ride, know where to get off, and get the exact words to tell the driver.</p>
+      <div className="intro-copy"><div className="eyebrow">Commutes, one landmark at a time</div>
+        <h1>Alam mo na<br/>kung saan sasakay.</h1>
+        <p>Find where to board and get off, with the words to tell the driver.</p>
       </div>
-      <div className="intro-art" aria-hidden="true"><div className="art-ring one"/><div className="art-ring two"/><div className="art-icon"><BusFront size={86} strokeWidth={1.4}/></div><div className="art-pin"><MapPin size={25}/></div><div className="art-walk"><Footprints size={21}/></div></div>
+      <ExampleRides/>
     </section>
     <div className="workspace">
       <section className="card trip-card">
@@ -230,25 +229,26 @@ export default function Planner() {
         {supabase && <label className="demo-toggle"><input type="checkbox" disabled={busy} checked={demo} onChange={e=>{setDemo(e.target.checked);setSearch(undefined);setOrigin('');setDestination('');setOriginPlace(undefined);setDestinationPlace(undefined);setError('')}}/> Show sample routes</label>}
       </section>
       <section className="card map-card">
-        <div className="map-heading"><h2><span className="section-icon"><MapPin size={19}/></span> Route map</h2><span className="map-status"><i/>{demo?'Sample coverage':'Verified routes'}</span></div>
-        <Map vehicles={rail.vehicles} origin={displayOrigin} destination={displayDestination} routes={routeLines} onPin={point=>{if(pinTarget){setPoint(pinTarget,point);setPinTarget(undefined)}}}/>
-        <div className="map-caption"><span><i className="legend-start"/> Start</span><span><i className="legend-end"/> Destination</span><span><i className="legend-line"/> Route path</span></div>
+        <div className="map-heading"><h2><span className="section-icon"><MapPin size={19}/></span> Route map</h2><span className="map-status"><i/>{community?'Community sample routes':'Verified routes'}</span></div>
+        <Map vehicles={routeLines.some(r=>!r.context && r.mode==='rail')?rail.vehicles:[]} origin={displayOrigin} destination={displayDestination} routes={routeLines} onPin={point=>{if(pinTarget){setPoint(pinTarget,point);setPinTarget(undefined)}}}/>
+        <TripScreen guide={(guided,expanded)=>search && <RideGuide guided={guided} expanded={expanded} key={[search.from.point,search.to.point,transfer?.inbound.route.id,transfer?.onward.route.id,active?.route.id,selected].join("|")} legs={transfer?[transfer.inbound,transfer.onward]:active && selected!=="walk"?[active]:[]} to={search.to.name}/>} searchForm={<form className="live-search" onSubmit={plan}><PlaceField label="From" value={origin} demo={demo} placeholder="Starting landmark" onChange={(v,p)=>{setOrigin(v);setOriginPlace(p);setSearch(undefined)}}/><PlaceField label="To" value={destination} demo={demo} placeholder="Saan ang punta?" onChange={(v,p)=>{setDestination(v);setDestinationPlace(p);setSearch(undefined)}}/><button disabled={busy} className="primary">{busy?'Searching…':'Find ride'}</button>{error&&<p role="status">{error}</p>}</form>} summary={search ? [search.from.name+" → "+search.to.name,transfer?transfer.inbound.route.alias+" → "+transfer.onward.route.alias:selected==="walk"?"Walk":active?.route.name??"Walk"].join(" · ") : ""} renderMap={(position,layers,dark,accuracy)=><LiveMap dark={dark} accuracy={accuracy} layers={layers} position={position} origin={displayOrigin} destination={displayDestination} routes={routeLines}/>}/>
+        <div className="map-caption"><span><i className="legend-start"/> Start</span><span><i className="legend-end"/> Destination</span><span><i className="legend-line"/> Selected ride</span>{routeLines.some(r=>r.context) && <span>Gray lines cross the selected ride. Check the boarding point before transferring.</span>}</div>
       </section>
     </div>
     {search ? <section className="card results" aria-live="polite">
       <h2><span className="section-icon"><RouteIcon size={18}/></span> Trip options</h2>
       <p className="muted">{search.from.name} → {search.to.name}</p>
-      {demo&&<p className="notice">Needs review · Sample paths, stops and fares are illustrative. Confirm locally before riding.</p>}
+      {community&&<p className="notice">{search.community && "No verified itinerary found. Showing community suggestions. "}Needs review · Sample paths, stops and fares are illustrative. Confirm locally before riding.</p>}
       {search.nearby.filter(r=>!trips.some(t=>t.route.id===r.id) && Number.isFinite(corridorDistance(r,search.from.point,search.to.point))).map(r=><p key={r.id} className="notice">{r.name} passes near the destination pin. Boarding and unloading points need confirmation.</p>)}
-      {railTrip && <p className="hint">{peak?'Within your reported Ortigas rush-hour window. ':''}The Quiapo bus offers a single ride where available. The Tropical jeep and LRT-2 option reduces time on Ortigas Avenue Extension. Traffic conditions are unmeasured.</p>}
-      {transfers.slice(0,8).map(t=><button className="option" key={t.inbound.route.id+t.onward.route.id} onClick={()=>setSelected(t.inbound.route.id+'|'+t.onward.route.id)}>Via {t.inbound.exit[0]} · {t.inbound.route.alias} → {t.onward.route.alias}</button>)}
-      {!trips.length && <div className="notice"><p>No direct ride in the available data connects these points within 1.2 km of boarding and drop-off.</p><Link href={'/suggest?from='+encodeURIComponent(search.from.name)+'&to='+encodeURIComponent(search.to.name)}>Suggest this trip <ArrowRight size={15}/></Link></div>}
+      {trips.some(t=>t.route.id==='parklea-binangonan') && <p className="hint">Ask at Parklea or Crossing for a BINANGONAN jeep. If none is loading, take an Antipolo jeep or minibus to Tikling, then a BINANGONAN / ANGONO jeep toward SM Taytay and Manila East Road. This route ends at Binangonan Palengke, not Morong.</p>}
+      {railTrip?.inbound.route.id==="sample-tropical" && <p className="hint">{peak?'Within your reported Ortigas rush-hour window. ':''}The Quiapo bus offers a single ride where available. The Tropical jeep and LRT-2 option reduces time on Ortigas Avenue Extension. Traffic conditions are unmeasured.</p>}
+      {transfers.filter(t=>!trips.some(d=>d.route.id==='parklea-binangonan') || t.onward.route.id==='tikling-binangonan').filter((t,i,all)=>all.findIndex(x=>x.onward.route.id===t.onward.route.id && x.onward.board[0]===t.onward.board[0])===i).slice(0,8).map(t=><button className={transfer===t?"option chosen":"option"} key={t.inbound.route.id+t.onward.route.id} onClick={()=>setSelected(t.inbound.route.id+'|'+t.onward.route.id)}>{t.onward.route.id==='tikling-binangonan'?'No direct jeep? Via ':'Via '}{t.inbound.exit[0]} · {t.inbound.route.alias} → {t.onward.route.alias}</button>)}
+      {!trips.length && !transfers.length && <div className="notice"><p>No direct ride in the available data connects these points within 1.2 km of boarding and drop-off.</p><Link href={'/suggest?from='+encodeURIComponent(search.from.name)+'&to='+encodeURIComponent(search.to.name)}>Suggest this trip <ArrowRight size={15}/></Link></div>}
       <div className="comparison">
         {trips.map(t=><button key={t.route.id} className={(selected ? t.route.id===selected : active?.route.id===t.route.id)?'option chosen':'option'} onClick={()=>setSelected(t.route.id)}><BusFront size={18}/><strong>{modes[t.route.mode]}</strong><span>{t.route.name}{t.route.mode==='rail' ? ' · Exit at '+t.exit[0] : ''}</span><small><Clock3 size={13}/> ~{t.minutes} min · {fareLabel(t)}</small></button>)}
-        <button className={selected==='walk'||!trips.length?'option chosen':'option'} onClick={()=>setSelected('walk')}><Footprints size={18}/><strong>Walk only</strong><span>{walk>2000?'Long walk · check local crossings':(walk/1000).toFixed(1)+' km direct'}</span><small><Clock3 size={13}/> ~{Math.max(1,Math.ceil(walk/75))} min · ₱0</small></button>
+        <button className={selected==='walk'||(!transfer && !trips.length)?'option chosen':'option'} onClick={()=>setSelected('walk')}><Footprints size={18}/><strong>Walk only</strong><span>{walk>2000?'Long walk · check local crossings':(walk/1000).toFixed(1)+' km direct'}</span><small><Clock3 size={13}/> ~{Math.max(1,Math.ceil(walk/75))} min · ₱0</small></button>
       </div>
-      {(['jeep','tricycle'] as const).filter(mode=>!trips.some(t=>t.route.mode===mode)).map(mode=><p key={mode} className="hint">No {demo?'sample':'verified'} {modes[mode].toLowerCase()} match for this trip.</p>)}
-      {transfer ? <ol className="steps"><li>Board {transfer.inbound.route.name} at {transfer.inbound.board[0]}.</li><li>Get off at {transfer.inbound.exit[0]}. Walk to {transfer.onward.board[0]} (about {Math.round(transfer.onward.first)} m straight-line).</li><li>Take {transfer.onward.route.name} to {transfer.onward.exit[0]}. {transfer.onward.route.mode==='rail' && (transfer.onward.route.id==='lrt-2-1' && transfer.onward.board[0]==='LRT-2 Marikina–Pasig' && rail.arrivals.length?'Next westbound train at Marikina–Pasig: '+new Date(rail.arrivals[0]*1000).toLocaleTimeString('en-PH',{timeZone:'Asia/Manila'}):'Live train arrival unavailable.')}</li><li>Continue to {search.to.name}.</li></ol> : selected==='walk'||!active ? <ol className="steps"><li><strong>Walk to {search.to.name}</strong><p>{search.to.description} Walk estimates use straight-line distance. Follow available sidewalks and crossings.</p></li><li><strong>Arrive at {search.to.name}</strong></li></ol> :
+      {transfer ? <ol className="steps"><li>Board {transfer.inbound.route.name} at {transfer.inbound.board[0]}.</li><li>Get off at {transfer.inbound.exit[0]}. {transfer.onward.first>30 && <>Walk to {transfer.onward.board[0]} (about {Math.round(transfer.onward.first)} m straight-line).</>}<p>{transfer.inbound.exit[1]}</p></li><li>Take {transfer.onward.route.name} to {transfer.onward.exit[0]}. <p>{transfer.onward.board[1]}</p> {transfer.onward.route.mode==='rail' && (transfer.onward.route.id==='lrt-2-1' && transfer.onward.board[0]==='LRT-2 Marikina–Pasig' && rail.arrivals.length?'Next westbound train at Marikina–Pasig: '+new Date(rail.arrivals[0]*1000).toLocaleTimeString('en-PH',{timeZone:'Asia/Manila'}):'Live train arrival unavailable.')}</li>{transfer.onward.last>80 && <li>Continue to {search.to.name}.</li>}</ol> : selected==='walk'||!active ? <ol className="steps"><li><strong>Walk to {search.to.name}</strong><p>{search.to.description} Walk estimates use straight-line distance. Follow available sidewalks and crossings.</p></li><li><strong>Arrive at {search.to.name}</strong></li></ol> :
         <ol className="steps">
           <li><strong>Walk to {active.board[0]}</strong><p>{active.board[1]} About {Math.round(active.first)} m direct.</p></li>
           <li><strong>Ride {modes[active.route.mode].toLowerCase()} to {active.exit[0]}</strong><p>{active.exit[1]}</p><span className="driver">Say: “{active.exit[0]} po. Pababa po doon.”</span></li>
@@ -258,6 +258,7 @@ export default function Planner() {
       <p className="hint">Times use approximate walk and ride speeds. Fares are estimates.</p>
     </section>:demo&&<p className="demo-note">Sample routes are for review. Confirm the path, stops and fare before riding.</p>}
     <aside className="community"><span className="section-icon"><Signpost size={21}/></span><div><strong>May alam kang ruta?</strong><p>Share a missing route, landmark, fare, or rail connection for the team to check.</p></div><Link href={suggestLink}>Suggest a route <ArrowRight size={16}/></Link></aside>
+    <details className="corridor-notes"><summary>Antipolo and Taguig signboards</summary><p>From MRT Shaw, walk to Parklea and ask “Papasok po ba sa Antipolo Simbahan?” Riders report both the Simbahan and Tanay/Baras via Antipolo jeeps climb from Tikling toward Ynares. This guide covers the Tanay/Baras ride through Ynares. Confirm the cathedral stop separately.</p><p>Yellow-orange Metrolink buses can show the same Robinsons Antipolo and PITX terminals. At Tikling, C5 follows Ortigas Extension through Junction and Rosario toward Market! Market!, SM Aura and McKinley Hill. C6 turns toward SM Taytay and Tiangge, then Barkadahan, Arenda, Napindan, Lower Bicutan and DOST near East Service Road.</p><p>For PhilPlans or Makati, ask for the Ayala FX via C5. One rider reported ₱75. Confirm your own boarding point, fare and drop-off.</p><p>Commuter reports: <a href="https://www.reddit.com/r/HowToGetTherePH/comments/1x1u3bg/">C6 landmarks</a> · <a href="https://www.reddit.com/r/HowToGetTherePH/comments/1xugoor/">C5 signboards</a> · <a href="https://www.reddit.com/r/HowToGetTherePH/comments/1rout85/">Shaw boarding</a>.</p></details>
     <details className="corridor-notes"><summary>Taytay boarding and fare guide</summary><p>Highway via Tikling serves Ortigas Avenue Extension. For Antipolo Simbahan, ask to get off at Tiangge bukana, use the pedestrian crossing and look for the large TAYTAY TERMINAL sign. Confirm the Antipolo loading bay there.</p><p>Loob means Taytay Bayan. For Pasig Palengke, ask the minibus crew whether the trip passes Bayan. For Taytay Doctors, confirm a PAROLA / CAINTA jeep passes the hospital.</p><p>Sample pins and distances are approximate. Traditional jeep estimates use ₱14 for the first 4 km and ₱2 per additional km. A 20% student discount gives ₱11.20 before matrix rounding. Modern jeepneys and minibuses have separate rates. Check the posted fare matrix.</p></details>
     <footer>Parapo <span>Built for everyday commutes in the Philippines.</span></footer>
   </main></>

@@ -2,6 +2,12 @@
 
 A Filipino commuter MVP for landmark-based, single-ride trips. Next.js 14 App Router, React, TypeScript, Tailwind, Supabase Cloud (Postgres/PostGIS, Auth and Storage), MapLibre GL JS with OpenStreetMap tiles (Leaflet fallback), and next-pwa.
 
+## New: Parklea to Binangonan
+
+The community sample now includes a **BINANGONAN jeep from Parklea / Shaw Crossing** along Ortigas Avenue to Tikling, then Manila East Road past SM City Taytay, Angono, Bilibiran, Balaw-Balaw, Pantok, URS Binangonan, and Binangonan Palengke. It does not continue to Morong. Shared Ortigas stops connect this route with the Antipolo and other Taytay corridors in trip searches.
+
+If no direct Binangonan jeep is loading at Parklea, the planner offers an Antipolo jeep or minibus to Tikling, followed by a jeep with a **BINANGONAN / ANGONO** signboard. The full-screen map shows the selected ride below the map with its signboard, words to say, fare guidance, and progress checkpoints. These routes and map pins are community guidance awaiting local verification; ask the dispatcher or driver to confirm the queue, stop, and fare. The reverse trip has not been added yet.
+
 ## Run the sample preview
 
 Use Node.js 22 and run:
@@ -46,7 +52,7 @@ Add your own account, Henry and Starween individually. The database gates review
 | Cubao → Tikling → SM City Taytay | Needs review | [April 2026 thread](https://www.reddit.com/r/HowToGetTherePH/comments/1sgtjap/) mentions P. Tuazon or the Araneta jeep terminal. [Tikling thread](https://www.reddit.com/r/HowToGetTherePH/comments/1dd8eyj/) mentions a jeep via Tikling. Confirm where each vehicle terminates. |
 | SM City Taytay → Taytay Tiangge | Needs review | [Tiangge thread](https://www.reddit.com/r/HowToGetTherePH/comments/1hxwv6w/) mentions Angono/Binangonan-bound jeeps passing the mall before Tiangge. Verify local boarding and signboards. |
 
-The MVP supports jeepney, tricycle, bus and walking. Rail connections can be suggested for review. Automated rail routing, multi-ride routing, live tracking, NLP, payments and native wrappers are outside this build.
+The MVP supports jeepney, tricycle, bus, UV, rail, walking and sample transfer suggestions. Community routes and transfer points still need field review. NLP, payments and native wrappers are outside this build.
 
 ## Quick acceptance check
 

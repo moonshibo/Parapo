@@ -1,15 +1,17 @@
+import {eastRoutes,westTerminals} from './east-routes'
 import sample from './demo.json'
 import {railRoutes} from './rail'
 
 export type Point = [number, number]
 export type Stop = [string, string, Point]
-export type Mode = 'jeep' | 'tricycle' | 'bus' | 'rail'
-export type Route = {id:string;name:string;alias:string;mode:Mode;fare_estimate:number|null;points:Point[];stops:Stop[]}
+export type Mode = 'jeep' | 'tricycle' | 'bus' | 'rail' | 'uv'
+export type Route = {context?:boolean;id:string;name:string;alias:string;mode:Mode;fare_estimate:number|null;points:Point[];stops:Stop[]}
 export type Place = {name:string;description:string;point:Point}
-export const demoRoutes = [...(sample as Route[]).filter(route=>route.id!=='lrt2-west'),...railRoutes]
+export const demoRoutes = [...(sample as Route[]).filter(route=>route.id!=='lrt2-west' && route.id!=='bgc-tikling'),...eastRoutes,...railRoutes]
 export const demoPlaces: Place[] = [...new Map([...demoRoutes].reverse().flatMap(r => r.stops.map(([name, description, point]) => [name, {name,description,point}] as const))).values()]
-demoPlaces.push({name:'Robinsons Cyberscape Gamma',description:'Walk from the Onyx area.',point:[121.0608,14.5897]}, {name:'Estancia',description:'Capitol Commons',point:[121.063,14.575]})
-export const modes = {jeep:'Jeepney',tricycle:'Tricycle',bus:'Bus',rail:'Train'}
+demoPlaces.push(...westTerminals.filter(s=>!demoPlaces.some(p=>p.name===s[0])).map(([name,description,point])=>({name,description,point})))
+demoPlaces.push({name:'Robinsons Cybergate Complex, Pioneer, Mandaluyong',description:'Complex near MRT-3 Boni. Confirm your tower and entrance.',point:[121.04851,14.57064]}, {name:'Robinsons Cyberscape Gamma',description:'Walk from the Onyx area.',point:[121.0608,14.5897]}, {name:'Estancia',description:'Capitol Commons',point:[121.063,14.575]})
+export const modes = {jeep:'Jeepney',tricycle:'Tricycle',bus:'Bus',rail:'Train',uv:'UV Express / FX'}
 export const categories = {missing_route:'Missing route',landmark:'Boarding or drop-off landmark',fare:'Fare update',rail_connection:'Connection to LRT/MRT'}
 
 export function meters(a: Point,b: Point) {
