@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import FallbackMap from './FallbackMap'
 import type {Point, Route} from '../lib/planner'
 
-type Props = {vehicles?: {id:string;point:Point;observed:number}[]; origin?: Point; destination?: Point; routes: Route[]; onPin: (point: Point) => void}
+type Props = {position?:Point;vehicles?: {id:string;point:Point;observed:number}[]; origin?: Point; destination?: Point; routes: Route[]; onPin: (point: Point) => void}
 type MapView = {update(props: Props): void; remove(): void}
 
 export default function CommuteMap(props: Props) {
@@ -16,7 +16,7 @@ export default function CommuteMap(props: Props) {
   }, [props])
   useEffect(() => {
     view.current?.update(latest.current)
-  }, [props.origin, props.destination, props.routes, props.vehicles])
+  }, [props.position,props.origin, props.destination, props.routes, props.vehicles])
   useEffect(() => {
     if (fallback) return
     let disposed = false

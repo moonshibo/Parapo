@@ -14,20 +14,21 @@ export function mount(element, onPin, onFailure) {
     if (!ready || !latest) return
     const {origin,destination,routes}=latest
     const features=[],bounds=new LngLatBounds()
-    function add(type,coordinates,color,radius=4){
-      features.push({type:'Feature',properties:{color,radius},geometry:{type,coordinates}})
+    function add(type,coordinates,color,radius=4,width=5){
+      features.push({type:'Feature',properties:{color,radius,width},geometry:{type,coordinates}})
       for(const xy of type==='Point'?[coordinates]:coordinates) bounds.extend(xy)
     }
     for(const r of routes){
       const color=r.mode==='bus'?'#087e77':'#3265cf'
-      add('LineString',r.points,color)
+      add('LineString',r.points,r.context?'#75808a':color,4,r.context?2:5)
       for(const stop of r.stops) add('Point',stop[2],color)
     }
+    if(latest.position) add('Point',latest.position,'#1478ed',8)
     if(origin) add('Point',origin,'#256847',9)
     if(destination) add('Point',destination,'#bc562d',9)
     for(const train of latest.vehicles || []) features.push({type:'Feature',properties:{color:'#8a36b8',radius:7},geometry:{type:'Point',coordinates:train.point}})
     map.getSource('trip').setData({type:'FeatureCollection',features})
-    if(!bounds.isEmpty() && (routes!==previousRoutes || origin!==previousOrigin || destination!==previousDestination)) map.fitBounds(bounds,{padding:36,maxZoom:15,duration:0})
+    if(!bounds.isEmpty() && (latest.position || routes!==previousRoutes || origin!==previousOrigin || destination!==previousDestination)) map.fitBounds(bounds,{padding:36,maxZoom:15,duration:0})
     previousRoutes=routes; previousOrigin=origin; previousDestination=destination
   }
   map.on('error', event => { if (!ready && !event.sourceId && !map.getStyle()?.layers?.length) onFailure() })
@@ -57,7 +58,7 @@ export function mount(element, onPin, onFailure) {
     }
     map.addControl({onAdd:()=>controls,onRemove:()=>controls.remove()},'bottom-right')
     map.addSource('trip',{type:'geojson',data:{type:'FeatureCollection',features:[]}})
-    map.addLayer({id:'rides',type:'line',source:'trip',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':['get','color'],'line-width':5}})
+    map.addLayer({id:'rides',type:'line',source:'trip',filter:['==',['geometry-type'],'LineString'],paint:{'line-color':['get','color'],'line-width':['get','width']}})
     map.addLayer({id:'stops',type:'circle',source:'trip',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':['get','color'],'circle-radius':['get','radius'],'circle-stroke-width':2,'circle-stroke-color':'white'}})
     ready=true
     draw()

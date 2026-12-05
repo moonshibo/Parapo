@@ -43,7 +43,7 @@ export default function Suggest() {
         <div className="account-row"><p className="muted">Signed in as {user.email}</p><button type="button" className="sample-link" onClick={()=>void supabase?.auth.signOut()}>Sign out</button></div>
         <label>Category <select name="category">{Object.entries(categories).map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></label>
         <div className="field-grid">
-          <label>Transport mode <select name="mode">{Object.entries(modes).map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></label>
+          <label>Transport mode <select name="mode">{Object.entries(modes).filter(([value])=>value!=="uv").map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></label>
           <label>Estimated fare (₱) <input type="number" min="0" max="999999.99" step="0.01" name="fare" placeholder="Optional"/></label>
         </div>
         <label>Route name <input key={prefill} defaultValue={prefill} name="route_name" required maxLength={120} placeholder="e.g. Taytay → Over the Top, Angono"/></label>
