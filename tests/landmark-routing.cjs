@@ -13,7 +13,10 @@ for(const route of r){
 for(const from of [pt('Monteverde'),[121.1391,14.5554],pt('Puregold')]){
   const {inbound,onward}=c(r,from,pt('RTU'))[0]
   assert.match(inbound.board[0],/^Puregold Taytay/)
-  assert.match(inbound.exit[0],/^Jenny/)
+  assert.match(inbound.exit[0],/^Jenny’s Bridge/)
+  assert.match(onward.board[1],/black JRFMTODA/)
+  assert.match(onward.exit[1],/eskinita/)
+  assert.notDeepEqual(inbound.exit[2],pt('C. Raymundo'))
   assert.equal(onward.route.mode,'tricycle')
   assert.equal(onward.first,0)
 }

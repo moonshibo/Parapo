@@ -18,14 +18,16 @@ const ortigas:Reference[]=[
   ['STI Ortigas-Cainta / Don Mariano',121.12612,14.58186],
   ['Cainta Junction / Big R',121.11607,14.58603]
 ]
-const jennys:Reference=['Jenny’s / C. Raymundo',121.08889,14.59059]
+// Bridge area only. The terminal entrance and alley are not surveyed pins.
+const jennys:Reference=['Jenny’s Bridge / Westbank Floodway',121.09282,14.5901]
+export const jennyWalk='Walk under Jenny’s Bridge toward the Marikina-bound jeeps. Look for Ligaya or Ayala Malls Feliz signs. Keep walking, then turn right for the JRFMTODA queue on Jenny’s Avenue.'
 const pasig:Reference[]=[
   ['Robinsons Cainta',121.11329,14.58586],
   ['SM City East Ortigas',121.10476,14.58875],
   ['Countryside, Pasig',121.1022,14.5885],
   ['De Castro, Pasig',121.1003,14.5885],
   ['Lifehomes / Lucky Gold Plaza',121.09466,14.59054],
-  jennys,['Rosario',121.08497,14.58947],['I.P.I. / Ortigas–C5',121.0808,14.59003]
+  jennys,['C. Raymundo / Tramo',121.08889,14.59059],['Rosario',121.08497,14.58947],['I.P.I. / Ortigas–C5',121.0808,14.59003]
 ]
 const manila:Reference[]=[
   ['The Medical City, Ortigas',121.07024,14.58923],
@@ -50,7 +52,7 @@ export const landmarkAliases:Record<string,string>={
   'sm taytay':'SM City Taytay','sm east ortigas':'SM City East Ortigas',
   'sm sta mesa':'V. Mapa','sm santa mesa':'V. Mapa','sm city sta mesa':'V. Mapa',
   'cubao':'SM City Cubao','quiapo':'Isetann / Quiapo','junction':'Cainta Junction / Big R',
-  'lifehomes':'Lifehomes / Lucky Gold Plaza','jennys':jennys[0],'rtu pasig':'RTU Pasig / Maybunga',
+  'lifehomes':'Lifehomes / Lucky Gold Plaza','jennys':jennys[0],'jenis':jennys[0],'jennys bridge':jennys[0],'jrfmtoda':jennys[0],'rtu pasig':'RTU Pasig / Maybunga',
   'rizal technological university pasig':'RTU Pasig / Maybunga'
 }
 
@@ -72,10 +74,10 @@ const aurora:Reference[]=[
   ['Katipunan / Aurora Boulevard',121.0732,14.6308],
   ['Anonas / Aurora Boulevard',121.0648,14.6280]
 ]
-const access:Stop=[jennys[0],'Near Burger King at C. Raymundo, ask for the RTU / RAVE tricycle queue. Confirm the fare and campus gate before riding.',[jennys[1],jennys[2]]]
+const access:Stop=[jennys[0],'Look for the black JRFMTODA tricycles. Confirm the fare and ask “Sa eskinita papuntang RTU Pasig po, puwede?”',[jennys[1],jennys[2]]]
 export const rtuLink:Route={
-  id:'jennys-rtu',name:'Jenny’s to RTU Pasig',alias:'RTU Pasig',mode:'tricycle',fare_estimate:null,
-  stops:[access,['RTU Pasig / Maybunga','Ask which entrance serves your building at the Pasig campus.',[121.09976,14.57309]]],
+  id:'jennys-rtu',name:'Jenny’s to RTU Pasig',alias:'JRFMTODA',mode:'tricycle',fare_estimate:null,
+  stops:[access,['RTU Pasig / Maybunga','Get off at the eskinita for RTU Pasig. Ask the driver to point out the alley, then walk straight a short distance to campus.',[121.09976,14.57309]]],
   points:[access[2],[121.09976,14.57309]]
 }
 export function withRoadStops(route:Route):Route{

@@ -1,5 +1,6 @@
 'use client'
 import {useEffect,useState} from 'react'
+import {jennyWalk} from '../lib/road-landmarks'
 import {modes,type findTrips} from '../lib/planner'
 import {stationName} from '../lib/rail'
 type Ride=ReturnType<typeof findTrips>[number]
@@ -15,9 +16,10 @@ export function RideGuide({boardPicker,legs,to,guided=true,expanded=false,onExit
     if(sheet)sheet.scrollTop=0
   },[])
   const steps=legs.flatMap((leg,i)=>{
+    const rtu=leg.route.id==='jennys-rtu'
     const isRail=leg.route.mode==='rail'
     const next=legs[i+1]
-    const transferTip=next && next.first>15
+    const transferTip=next?.route.id==='jennys-rtu' ? [jennyWalk] : next && next.first>15
       ? ['Walk to '+next.board[0]+' (about '+Math.round(next.first)+' m straight-line). Use marked crossings.']
       : []
     const via=leg.route.stops.slice(leg.route.stops.indexOf(leg.board)+1,leg.route.stops.indexOf(leg.exit))
@@ -26,14 +28,14 @@ export function RideGuide({boardPicker,legs,to,guided=true,expanded=false,onExit
       ? ['About '+Math.round(leg.first)+' m straight-line to '+leg.board[0]+'. Check access from your gate or ask for a local tricycle.']
       : []
     const tips=[
-      ...approach,leg.board[1],
+      ...approach,...(rtu && !i?[jennyWalk]:[]),leg.board[1],
       ...(leg.route.id==='sample-quiapo' && !leg.board[1].includes('RRCG')?['Look for RRCG or G-Liner with a QUIAPO sign.']:[]),
-      isRail?'Check the platform direction toward '+leg.route.alias+'.':'Ask “Dadaan po ba kayo sa '+target+'?”',
+      rtu?'Ask the driver to point out the alley when you arrive.':isRail?'Check the platform direction toward '+leg.route.alias+'.':'Ask “Dadaan po ba kayo sa '+target+'?”',
       ...(via.length?['Watch for '+via.slice(-2).map(stop=>stop[0]).join(' → ')+' before your stop.']:[])
     ]
     return [
-      {title:(i?'Transfer to ':'Board ')+modes[leg.route.mode]+' at '+leg.board[0],isRail,signboard:leg.route.alias,tips,sayLabel:isRail?'Ask a guard inside the station':'Say to the driver',say:isRail?'“'+target+' po?”':'“Sa '+target+' po. Pababa po doon.”',fare:leg.route.fare_estimate},
-      {title:'Get off at '+leg.exit[0],isRail,signboard:'',tips:[...leg.exit[1].split(/(?<=\.)\s+(?=For |Follow |Look |Use |Ask |Walk |Take |Turn |Check |Confirm )/),...transferTip],sayLabel:'',say:'',fare:null}
+      {title:(i?'Transfer to ':'Board ')+modes[leg.route.mode]+' at '+leg.board[0],isRail,signboard:rtu?'Black tricycle · JRFMTODA':leg.route.alias,tips,sayLabel:isRail?'Ask a guard inside the station':'Say to the driver',say:rtu?'“Sa eskinita po papuntang RTU Pasig.”':isRail?'“'+target+' po?”':'“Sa '+target+' po. Pababa po doon.”',fare:leg.route.fare_estimate},
+      {title:rtu?'Get off at the eskinita and walk to RTU Pasig':'Get off at '+leg.exit[0],isRail,signboard:'',tips:rtu?[leg.exit[1]]:[...leg.exit[1].split(/(?<=\.)\s+(?=For |Follow |Look |Use |Ask |Walk |Take |Turn |Check |Confirm )/),...transferTip],sayLabel:'',say:'',fare:null}
     ]
   })
   if(!legs.length || legs[legs.length-1].last>80)steps.push({title:'Continue to '+to,isRail:false,signboard:'',tips:['Use posted crossings and pedestrian entrances.'],sayLabel:'',say:'',fare:null})
@@ -43,7 +45,7 @@ export function RideGuide({boardPicker,legs,to,guided=true,expanded=false,onExit
     {guided && <>
     <div className="guide-progress" role="progressbar" aria-label="Trip checkpoints completed" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={step}><span style={{width:progress+'%'}}/></div>
     <div className="guide-checkpoints" aria-label="Trip checkpoints">{steps.map((item,i)=><span key={i} className={i<step?'done':i===step?'current':''} title={item.title}>{i<step?'✓':i+1}</span>)}</div>
-    <div className="next-ride-card" aria-live="polite"><span className="next-ride-count">{step>=steps.length?'Trip complete':'Checkpoint '+(step+1)+' of '+steps.length}</span><strong>{step>=steps.length?'Nakarating ka na':current?.title??'Choose a route'}</strong>{step<steps.length&&current?.signboard&&<div className="next-ride-sign"><span>{current.isRail?'Platform bound for':'Look for this karatula'}</span><b>{current.signboard}</b></div>}
+    <div className="next-ride-card" aria-live="polite"><span className="next-ride-count">{step>=steps.length?'Trip complete':'Checkpoint '+(step+1)+' of '+steps.length}</span><strong>{step>=steps.length?'Nakarating ka na':current?.title??'Choose a route'}</strong>{step<steps.length&&current?.signboard&&<div className="next-ride-sign"><span>{current.isRail?'Platform bound for':current.signboard.includes('JRFMTODA')?'Look for':'Look for this karatula'}</span><b>{current.signboard}</b></div>}
       {step<steps.length&&current?.say&&<p className="guide-say"><small>{current.sayLabel}</small><strong>{current.say}</strong></p>}
       {step < steps.length && (
         <ul className="checkpoint-tips">
@@ -56,7 +58,7 @@ export function RideGuide({boardPicker,legs,to,guided=true,expanded=false,onExit
     </>}
     {!guided && boardPicker}
     {(expanded || !guided) && <ol className="ride-guide">{steps.map(({title,tips,signboard,isRail,say},i)=><li key={i} className={guided ? (i<step?'done':i===step?'current':'') : ''}><strong>{i+1}. {title}</strong>
-      {signboard && <div className="next-ride-sign"><span>{isRail ? 'Platform bound for' : 'Look for this karatula'}</span><b>{signboard}</b></div>}
+      {signboard && <div className="next-ride-sign"><span>{isRail ? 'Platform bound for' : signboard.includes('JRFMTODA')?'Look for':'Look for this karatula'}</span><b>{signboard}</b></div>}
       {say && <p>{isRail ? "Ask a guard " : "Tell the driver "}{say}</p>}
       <ul>{tips.filter(Boolean).map(tip=><li key={tip}>{tip}</li>)}</ul></li>)}</ol>}
   </div>

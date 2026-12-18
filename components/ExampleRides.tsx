@@ -7,7 +7,7 @@ import {demoRoutes,type Place} from '../lib/planner'
 const rides=[
   ['sample-tropical','Taytay Tiangge','Tropical / Sta. Lucia','Tiangge → Sta. Lucia','Sta. Lucia'],
   ['demo-1','Sierra Valley','SM City Cubao','Sierra Valley → Cubao','Cubao'],
-  ['sample-quiapo','Puregold Taytay / R.G. Tanchoco','Jenny’s / C. Raymundo','Puregold Taytay → Jenny’s','Jenny’s'],
+  ['sample-quiapo','Puregold Taytay / R.G. Tanchoco','Jenny’s Bridge / Westbank Floodway','Puregold Taytay → Jenny’s','Jenny’s'],
   ['lifehomes-cubao','Lifehomes / Lucky Gold Plaza · Cubao terminal','Eastwood City / Libis','Lifehomes → Eastwood','Eastwood'],
   ['ayala-fx','Tikling / Palmera 1 FX terminal','PhilPlans Corporate Center','Tikling → PhilPlans','PhilPlans'],
   ['parklea-binangonan','Parklea Center / Shaw Crossing','SM City Taytay','Parklea → SM Taytay','SM Taytay']
