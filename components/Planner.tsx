@@ -30,7 +30,11 @@ function fareLabel(t: ReturnType<typeof findTrips>[number]) {
 const peso=new Intl.NumberFormat('en-PH',{style:'currency',currency:'PHP',maximumFractionDigits:2,minimumFractionDigits:0})
 const coordinate=(point:Point)=>point.slice().reverse().map(n=>n.toFixed(6)).join(', ')
 
-const placeKey=(name:string)=>name.toLowerCase().trim().replace(/[–-]/g,' ').replace(/\s+/g,' ')
+const placeKey=(name:string)=>{
+  const key=name.toLowerCase().trim().replace(/[–-]/g,' ').replace(/\s+/g,' ')
+  if(/^(?:sta\.?|santa) lucia(?: east)?(?: grand)?(?: mall)?$/.test(key))return 'tropical / sta. lucia'
+  return key
+}
 
 function PlaceField({label,value,placeholder,demo,onChange}:{label:string;value:string;placeholder:string;demo:boolean;onChange:(value:string,place?:Place)=>void}) {
   const [places,setPlaces]=useState<Place[]>([])
@@ -163,9 +167,9 @@ export default function Planner() {
     if(normalized.includes('isetann')) return railPlaces[railPlaces.length-1]
     const namedStation=railPlaces.filter(p=>nameKey(p.name)===nameKey(value) && p.name!==railPlaces[railPlaces.length-1].name)
     if(namedStation.length===1)return namedStation[0]
-    const matching=(places??[]).filter(p=>p.name.toLowerCase().replace(/[–-]/g,' ')===normalized)
+    const matching=(places??[]).filter(p=>placeKey(p.name)===normalized)
     if(matching.length) return matching[0]
-    const partial=(places??[]).filter(p=>p.name.toLowerCase().replace(/[–-]/g,' ').includes(normalized))
+    const partial=(places??[]).filter(p=>placeKey(p.name).includes(normalized))
     if(partial.length===1) return partial[0]
     if(!partial.length && normalized.length>=3){
       const response=await fetch('/api/places?q='+encodeURIComponent(normalized))

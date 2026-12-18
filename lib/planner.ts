@@ -93,6 +93,7 @@ export function pointFromText(value:string): Point | undefined {
 
 
 export function connections(routes:Route[], origin:Point, destination:Point) {
+  const direct = findTrips(routes,origin,destination)
   const options = []
   for (const first of routes) {
     for (const stop of first.stops.slice(1)) {
@@ -100,7 +101,14 @@ export function connections(routes:Route[], origin:Point, destination:Point) {
       if (!inbound || inbound.exit !== stop || inbound.ride < 500) continue
       for (const onward of findTrips(routes,stop[2],destination)) {
         if (onward.route.id === first.id || onward.first > 400 || onward.ride < 500) continue
-        options.push({inbound,onward,minutes:inbound.minutes + onward.minutes})
+        // Skip large backtracks like Taytay to Sta. Lucia via Manila when
+        // a direct ride is faster and needs no extra walking.
+        const minutes = inbound.minutes + onward.minutes
+        const walk = inbound.first + inbound.last + onward.first + onward.last
+        if (direct.some(trip => trip.minutes < minutes &&
+          trip.first + trip.last <= walk &&
+          inbound.ride + onward.ride > 2 * trip.ride + 1000)) continue
+        options.push({inbound,onward,minutes})
       }
     }
   }
