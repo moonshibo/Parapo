@@ -417,8 +417,10 @@ body:has(.ride-screen) > .policy-links {display:none}
 .map-locate {position:absolute;right:14px;bottom:36px;color:#2261c7}
 .night .map-locate {color:#9fcaff}
 .map-locate[aria-pressed=true] {background:#215fbe;color:white}
-.ride-screen .trip-flag {border-radius:50% 50% 50% 0;background:#b44423;box-shadow:0 2px 6px #0003;rotate:-45deg}
-.ride-screen .trip-flag::before {content:'';display:block;background:white;border-radius:50%;width:8px;height:8px;margin:6px}
+/* Leaflet translates the marker. Rotate only the inner pin so its tip stays on the stop. */
+.ride-screen .trip-flag {background:transparent;border:0;box-shadow:none}
+.ride-screen .trip-flag::before {content:'';position:absolute;inset:0;border:2px solid white;border-radius:50% 50% 50% 0;background:#b44423;box-shadow:0 2px 6px #0003;transform:rotate(-45deg)}
+.ride-screen .trip-flag::after {content:'';position:absolute;inset:8px;background:white;border-radius:50%}
 .ride-screen .leaflet-control-attribution {margin-bottom:10px;font-size:10px}
 .ride-screen .leaflet-bottom.leaflet-left {bottom:10px}
 .ride-screen .trip-sheet {
