@@ -1,6 +1,6 @@
 'use client'
 import {useEffect,useState} from 'react'
-import {jennyWalk,junctionWalk,riderNotes} from '../lib/road-landmarks'
+import {felixWalk,jennyWalk,junctionWalk,riderNotes} from '../lib/road-landmarks'
 import {modes,type findTrips} from '../lib/planner'
 import {stationName} from '../lib/rail'
 type Ride=ReturnType<typeof findTrips>[number]
@@ -20,7 +20,8 @@ export function RideGuide({boardPicker,legs,to,guided=true,expanded=false,onExit
     const home=leg.route.id==='rtu-jennys'
     const isRail=leg.route.mode==='rail'
     const next=legs[i+1]
-    const transferTip=next?.route.id==='junction-loob' ? [junctionWalk] : next?.route.id==='jennys-rtu' ? [jennyWalk] : next && next.first>15
+    const toFelix=leg.exit[0].startsWith('Cainta Junction') && next?.route.id==='sample-tropical'
+    const transferTip=toFelix ? [felixWalk] : next?.route.id==='junction-loob' ? [junctionWalk] : next?.route.id==='jennys-rtu' ? [jennyWalk] : next && next.first>15
       ? ['Walk to '+next.board[0]+' (about '+Math.round(next.first)+' m straight-line). Use marked crossings.']
       : []
     const via=leg.route.stops.slice(leg.route.stops.indexOf(leg.board)+1,leg.route.stops.indexOf(leg.exit))
@@ -38,7 +39,7 @@ export function RideGuide({boardPicker,legs,to,guided=true,expanded=false,onExit
     ]
     return [
       {title:(i?'Transfer to ':'Board ')+modes[leg.route.mode]+' at '+leg.board[0],isRail,signboard:rtu||home?'Black tricycle · JRFMTODA':leg.route.alias,tips,sayLabel:isRail?'Ask a guard inside the station':'Say to the driver',say:home?'“Sa Jenny’s po, sa may sakayan pa-Taytay.”':rtu?'“Sa eskinita po papuntang RTU Pasig.”':isRail?'“'+target+' po?”':'“Sa '+target+' po. Pababa po doon.”',fare:leg.route.fare_estimate},
-      {title:rtu?'Get off at the eskinita and walk to RTU Pasig':'Get off at '+leg.exit[0],isRail,signboard:'',tips:rtu?[leg.exit[1]]:[...leg.exit[1].split(/(?<=\.)\s+(?=For |Follow |Look |Use |Ask |Walk |Take |Turn |Check |Confirm )/),...transferTip],sayLabel:'',say:'',fare:null}
+      {title:rtu?'Get off at the eskinita and walk to RTU Pasig':'Get off at '+leg.exit[0],isRail,signboard:'',tips:toFelix?[felixWalk]:rtu?[leg.exit[1]]:[...leg.exit[1].split(/(?<=\.)\s+(?=For |Follow |Look |Use |Ask |Walk |Take |Turn |Check |Confirm )/),...transferTip],sayLabel:'',say:'',fare:null}
     ]
   })
   if(!legs.length || legs[legs.length-1].last>80)steps.push({title:'Continue to '+to,isRail:false,signboard:'',tips:['Use posted crossings and pedestrian entrances.'],sayLabel:'',say:'',fare:null})

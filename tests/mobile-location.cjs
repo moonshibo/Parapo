@@ -92,6 +92,8 @@ async function run() {
       ['Karangalan','Taytay Bayan',/toward Cainta Junction/],
       ['Muzon','Cubao',/TROPICAL/],
       ['Jenny’s','Marikina Stoplight',/Marikina-bound/],
+      ['SM East Ortigas','Tropical',/Junction/i],
+      ['RTU Pasig','SM City Taytay',/JRFMTODA/],
       ['RTU Pasig','Puregold Taytay',/₱17/]
     ]){
       await from.fill(start)
@@ -108,7 +110,15 @@ async function run() {
         assert.match(choices,/TROPICAL → Cubao/i)
         assert.match(choices,/TROPICAL → LRT-2/i)
       }
+      if(start==='SM East Ortigas'){
+        await button('Mark done · Next').click()
+        assert.match(await checkpoint.innerText(),/Felix Avenue side/)
+      }
       if(start==='RTU Pasig'){
+        if(end==='SM City Taytay'){
+          const choices=await page.locator('.ride-choices').innerText()
+          for(const pattern of [/BINANGONAN/,/RRCG/,/G-Liner/])assert.match(choices,pattern)
+        }
         await button('Mark done · Next').click()
         assert.match(await checkpoint.innerText(),/Walk left/)
         await button('Mark done · Next').click()

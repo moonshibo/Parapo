@@ -11,6 +11,7 @@ export type Route = {trace?:boolean;estimatedAccess?:boolean;context?:boolean;ge
 export type Place = {name:string;description:string;point:Point}
 const sampleRoutes=(sample as Route[]).filter(route=>route.id!=='lrt2-west' && route.id!=='bgc-tikling' && route.id!=='sierra-cubao')
 export const demoRoutes = [...sampleRoutes,...eastRoutes,rtuLink,...otherServices].map(withRoadStops).flatMap(r=>
+  r.id==='taytay-pasig-palengke' || r.id==='pasig-junction'?[r,{...r,id:r.id+'-mini',mode:'minibus' as const}]:
   r.id==='sample-crossing'?[r,{...r,id:'crossing-minibus',mode:'minibus' as const}]:[r]
 ).concat(railRoutes).map(traceRoute)
 export const demoPlaces: Place[] = [...new Map([...demoRoutes].reverse().flatMap(r => r.stops.map(([name, description, point]) => [name, {name,description,point}] as const))).values()]
@@ -54,13 +55,14 @@ function along(path:Point[], point:Point) {
 // between terminals. Synthetic references exist only for the current query.
 const localServices=new Set(['sample-tropical','sample-crossing','crossing-minibus','parklea-binangonan','tikling-binangonan','demo-1','demo-2','tropical-tiangge','sierra-junction'])
 const corridors=[
+  {road:'C. Raymundo Avenue',names:['C. Raymundo / Tramo','Stella Maris','TriCity Medical']},
   {road:'Felix Avenue',names:['Cainta Junction','Felix Avenue / Cainta','Felix Avenue / Vista','Karangalan','Tropical']},
   {road:'Bonifacio Avenue',names:['Puregold Cainta','Parola, Cainta']},
   {road:'Ortigas Avenue',names:['Lifehomes',"Jenny",'C. Raymundo','Rosario','I.P.I.','The Medical City','Meralco /']},
   {road:'Meralco Avenue',names:['Meralco /','Onyx','Capitol Commons']},
   {road:'Angono Diversion Road',names:['SM Center Angono','Muzon']},
   {road:'Manila East Road',names:['Muzon','Puregold Taytay','Taytay Tiangge','Bagong Palengke','SM City Taytay','Manila East Medical Center','Tikling']},
-  {road:'Ortigas Avenue Extension',names:['Tikling','WalterMart Taytay','Panasonic Taytay','Sierra Valley','STI Ortigas','Cainta Junction','Robinsons Cainta','SM City East Ortigas','Countryside','De Castro','Lifehomes']}
+  {road:'Ortigas Avenue Extension',names:['Tikling','WalterMart Taytay','Panasonic Taytay','Sierra Valley','Valley Golf','STI Ortigas','Brookside','Cainta Junction','Robinsons Cainta','SM City East Ortigas','Countryside','De Castro','Lifehomes']}
 ]
 function roadAccess(route:Route,origin:Point,destination:Point):Route{
   if((!route.trace && !localServices.has(route.id)) || route.estimatedAccess)return route
@@ -116,10 +118,14 @@ export function findTrips(routes:Route[], origin:Point, destination:Point,boardA
     for(const [i,board] of route.stops.entries()) {
       if(boardAt && board!==boardAt)continue
       const first = meters(origin,board[2])
+      if(viaJunction && route.id.startsWith('pasig-junction'))continue
+      // Don't send someone across neighborhoods to reach Felix when they can change at Junction.
+      if(first>600 && ['sample-tropical','demo-1'].includes(route.id) &&
+        routes.some(r=>r.id==='pasig-junction' && r.stops.some(s=>s[1].includes('toward Junction') && meters(origin,s[2])<350)))continue
       if((route.id==='angono-megamall' && first>350) || (route.id==='junction-loob' && first>600) || first>1200 || (exactStation && board!==exactStation)) continue
       for(const exit of route.stops.slice(i+1)) {
         const last = meters(destination,exit[2])
-        if(viaJunction && last>400)continue
+        if(viaJunction && (last>400 || first>600))continue
         if(last>1200 || first+last>=span || (best && first+last>=best.first+best.last)) continue
         const ride = Math.max(0,along(route.points,exit[2]).position-along(route.points,board[2]).position)
         if(ride<1)continue
@@ -176,6 +182,7 @@ export function connections(routes:Route[], origin:Point, destination:Point) {
       const previous=stops.slice(stops.indexOf(inbound.board),stops.indexOf(stop))
       if(previous.some(s=>meters(s[2],destination)<=150))continue
       for (const onward of findTrips(arrivals,stop[2],destination)) {
+        if(first.id==='rtu-stella' && onward.board[0]!==stop[0])continue
         if(viaJunction && onward.last>400)continue
         if(onward.route.id==='junction-loob' && !stop[0].startsWith('Cainta Junction'))continue
         if(first.id==='angono-megamall' && direct.some(t=>t.first<150 && t.last<150))continue
@@ -205,7 +212,7 @@ export function connections(routes:Route[], origin:Point, destination:Point) {
     const roadside=through(t.inbound) && t.onward.route.mode!=='rail' && t.onward.route.stops[0]!==t.onward.board
     // Long gaps between landmarks understate travel time on untraced roads.
     const sparse=t.onward.route.mode!=='rail' && !t.onward.route.trace && t.onward.ride>5000
-    return t.minutes+(sparse?8:0)+t.inbound.first/65+(roadside?9:0)+(through(t.inbound)?4:0)
+    return t.minutes+t.onward.last/40+(sparse?8:0)+t.inbound.first/65+(roadside?9:0)+(through(t.inbound)?4:0)
   }
   return options.sort((a,b)=>score(a)-score(b)).filter((v,i,list)=>list.findIndex(x=>x.inbound.route.id===v.inbound.route.id && x.onward.route.id===v.onward.route.id)===i)
 }

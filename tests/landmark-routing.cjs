@@ -92,3 +92,32 @@ assert.ok(shaw.route.points.some(([x,y])=>x===121.064 && y===14.5871))
 assert.ok(!shaw.route.stops.some(s=>s[0].includes('Galleria')))
 console.log('Felix pins, Junction transfer and Meralco turn passed')
 assert.equal(first([121.115,14.589],'Parola').route.id,'junction-loob')
+
+const homeTrips=c(r,pt('RTU Pasig'),pt('SM City Taytay'))
+for(const id of ['jennys-rrcg','jennys-gliner','parklea-binangonan']){
+  const option=homeTrips.find(t=>t.onward.route.id===id)
+  assert.equal(option.inbound.route.id,'rtu-jennys')
+  assert.match(option.onward.board[0],/^Jenny/)
+  assert.equal(option.onward.exit[0],'SM City Taytay')
+}
+assert.ok(!homeTrips.some(t=>t.onward.route.id==='parklea-simbahan'))
+const change=c(r,pt('SM City East'),pt('Tropical'))[0]
+assert.match(change.inbound.exit[0],/^Cainta Junction/)
+assert.equal(change.onward.route.alias,'TROPICAL')
+assert.equal(first('Stella Maris','RTU Pasig').route.alias,'PROFMATODA')
+assert.equal(c(r,pt('RTU Pasig'),pt('Pasig Palengke'))[0].inbound.route.id,'rtu-stella')
+for(const [origin,dest,order] of [
+  ['Tikling','Cainta Junction',['WalterMart','Sierra Valley','Valley Golf','STI','Brookside']],
+  ['Taytay Tiangge','Pasig Palengke',['Taytay Bayan','Parola','Cainta Junction','SM City East','Lifehomes','Jenny','C. Raymundo','Stella Maris','TriCity']],
+  ['Stella Maris','Parola',['C. Raymundo','Jenny','Lifehomes','SM City East','Cainta Junction','Puregold Cainta']]
+]){
+  const leg=first(origin,dest)
+  const stops=leg.route.stops.slice(leg.route.stops.indexOf(leg.board),leg.route.stops.indexOf(leg.exit)+1)
+  let prev=-1
+  for(const name of order){
+    const idx=stops.findIndex(s=>s[0].startsWith(name))
+    assert.ok(idx>prev,origin+' missing or misordered '+name)
+    prev=idx
+  }
+}
+console.log('RTU, Tramo, Junction and market stop order passed')

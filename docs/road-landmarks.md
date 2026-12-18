@@ -34,3 +34,10 @@ Record the direction, vehicle, signboard, ordered landmarks, pickup side, restri
 The approximate paths in lib/corridor-traces.ts use ordered historical stop coordinates from [Sakay's Philippine GTFS archive](https://github.com/sakayph/gtfs). PUJ1314 supplies Manila East Road through Shaw, PUJ2496 supplies Felix and Aurora, and PUJ2586 supplies the Cainta to Taytay Bayan segment. Routes combine these sections with local observations. Reverse paths share an approximate centerline. They do not describe lane geometry or establish current service. Long traces remain approximate on the map. Board and exit candidates use distance along the trace before ranking. Only explicitly listed road sections support temporary access estimates.
 
 On Felix heading to Parola or Bayan, prefer the Junction transfer via the footbridge toward [Puregold Cainta](https://mapcarta.com/N13307483804). A short approach to Puregold is allowed for riders already near Junction. The Crossing trace proceeds toward Meralco Avenue and Shaw. No Galleria or Cyberscape Beta stop is inferred.
+
+## RTU Pasig and the Tramo corridor
+
+- Local rider reports identify black JRFMTODA for Jenny’s and white PROFMATODA for Stella Maris. See [RTU via Stella Maris](https://www.reddit.com/r/HowToGetTherePH/comments/1ckw6ih) and [return rides](https://www.reddit.com/r/Pasig/comments/1wvpkdp/). The Stella Maris pin represents the approach from C. Raymundo. The walk time is anecdotal. Neither the exact queue nor the current fare is verified.
+- [Tramo reports](https://www.reddit.com/r/HowToGetTherePH/comments/1yauz27/) support tricycles around Burger King but do not establish a direct campus service. Do not conflate the queue with Jenny’s.
+- Historical PUJ2585 and PUJ2586 stop sequences inform the two directions of the Cainta via Tramo route. Current turns, loading bays, and short trips may vary. The minibus shares the indicative jeep corridor based on local observation.
+- Jenny’s to SM City Taytay uses rider-reported G-Liner, RRCG or Binangonan service. Confirm the individual trip serves SM Taytay Highway. An Antipolo sign alone does not indicate SM Taytay service.
