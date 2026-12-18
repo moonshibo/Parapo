@@ -7,7 +7,7 @@ export function RideGuide({legs,to,guided=true,expanded=false,onExit}:{guided?:b
   const [step,setStep]=useState(0)
   function advance(index:number) {
     setStep(index)
-    const sheet=document.querySelector('.trip-screen[open] .trip-sheet')
+    const sheet=document.querySelector('.trip-screen .trip-sheet')
     if(sheet) sheet.scrollTop=0
   }
   const steps=legs.flatMap((leg,i)=>{
@@ -18,7 +18,7 @@ export function RideGuide({legs,to,guided=true,expanded=false,onExit}:{guided?:b
       : []
     const target=isRail?stationName(leg.exit[0]):leg.exit[0]
     return [
-      {title:(i?'Transfer to ':'Board ')+modes[leg.route.mode]+' at '+leg.board[0],isRail,signboard:leg.route.alias,tips:[leg.board[1],...(isRail?['Check the platform direction toward '+leg.route.alias+'.','Ask a guard inside the station: “'+target+' po?”']:['Ask “Dadaan po ba sa '+leg.exit[0]+'?”'])],sayLabel:isRail?'Ask a guard inside the station':'Say to the driver',say:isRail?'“'+target+' po?”':'“Sa '+leg.exit[0]+' po. Pababa po doon.”',fare:leg.route.fare_estimate},
+      {title:(i?'Transfer to ':'Board ')+modes[leg.route.mode]+' at '+leg.board[0],isRail,signboard:leg.route.alias,tips:[...(!i && leg.first>80?['Head to '+leg.board[0]+' (about '+Math.round(leg.first)+' m straight-line). Check the crossing and loading side.']:[]),leg.board[1],...(isRail?['Check the platform direction toward '+leg.route.alias+'.','Ask a guard inside the station: “'+target+' po?”']:['Ask “Dadaan po ba sa '+leg.exit[0]+'?”'])],sayLabel:isRail?'Ask a guard inside the station':'Say to the driver',say:isRail?'“'+target+' po?”':'“Sa '+leg.exit[0]+' po. Pababa po doon.”',fare:leg.route.fare_estimate},
       {title:'Get off at '+leg.exit[0],isRail,signboard:'',tips:[...leg.exit[1].split(/(?<=\.)\s+(?=For |Follow |Look |Use |Ask |Walk |Take |Turn |Check |Confirm )/),...transferTip],sayLabel:'',say:'',fare:null}
     ]
   })

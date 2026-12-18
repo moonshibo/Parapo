@@ -16,16 +16,24 @@ const terminals:[string,Point][]=[
   ['G-Liner Taytay · confirm bay',[121.14189,14.54889]]
 ]
 const latLng=([lng,lat]:Point):L.LatLngTuple=>[lat,lng]
-type Props={routes:Route[];origin?:Point;destination?:Point;position?:Point;layers:string[];dark:boolean;accuracy?:number}
-export default function LiveMap({routes,origin,destination,position,layers,dark,accuracy}:Props){
+type Props={onPin:(p:Point)=>void;currentOrigin:boolean;routes:Route[];origin?:Point;destination?:Point;position?:Point;layers:string[];dark:boolean;accuracy?:number}
+export default function LiveMap({onPin,currentOrigin,routes,origin,destination,position,layers,dark,accuracy}:Props){
   const host=useRef<HTMLDivElement>(null)
   const map=useRef<L.Map>()
   const firstFix=useRef(false)
+  const fitRoute=useRef<()=>void>(()=>{})
+  const handlePin=useRef(onPin)
+  useEffect(()=>{handlePin.current=onPin},[onPin])
   useEffect(()=>{
     if(!host.current)return
     const view=L.map(host.current,{zoomControl:false}).setView([14.592,121.1],11)
-    L.control.zoom({position:'bottomright'}).addTo(view)
-    const resize=new ResizeObserver(()=>view.invalidateSize())
+    view.on('click',({latlng})=>handlePin.current([latlng.lng,latlng.lat]))
+    if(!matchMedia('(pointer: coarse)').matches)L.control.zoom({position:'bottomleft'}).addTo(view)
+    view.attributionControl.setPrefix(false)
+    const resize=new ResizeObserver(()=>{
+      view.invalidateSize({pan:true,animate:false})
+      if(!firstFix.current)fitRoute.current()
+    })
     resize.observe(host.current)
     map.current=view
     return ()=>{resize.disconnect();view.remove();map.current=undefined}
@@ -58,11 +66,17 @@ export default function LiveMap({routes,origin,destination,position,layers,dark,
       }
       L.polyline([latLng(previous),latLng(destination)],{color:'#537284',dashArray:'2 7',weight:3}).addTo(group)
     }
-    if(origin)L.circleMarker(latLng(origin),{radius:5,color:'#fff',fillColor:'#256847',fillOpacity:1}).addTo(group)
-    if(destination)L.marker(latLng(destination),{title:'Babaan · Destination',icon:L.divIcon({className:'trip-flag',html:'⚑',iconSize:[30,32],iconAnchor:[7,31]})}).bindTooltip('Babaan · Destination').addTo(group)
-    if(group.getLayers().length)view.fitBounds(group.getBounds(),{padding:[36,36],maxZoom:15,animate:false})
-    return ()=>{group.remove()}
-  },[routes,origin,destination])
+    if(origin)L.circleMarker(latLng(origin),{radius:8,color:'#fff',weight:3,fillColor:currentOrigin?'#226deb':'#256847',fillOpacity:1}).bindTooltip(currentOrigin?'Your location':'Start').addTo(group)
+    if(destination)L.marker(latLng(destination),{title:'Babaan · Destination',icon:L.divIcon({className:'trip-flag',html:'',iconSize:[24,24],iconAnchor:[12,27]})}).bindTooltip('Babaan · Destination').addTo(group)
+    fitRoute.current=()=>{
+      if(!group.getLayers().length || view.getSize().y<170)return
+      const wide=matchMedia('(min-width:761px) and (min-height:541px)').matches
+      const left=wide?Math.min(420,view.getSize().x*.43)+48:30
+      view.fitBounds(group.getBounds(),{paddingTopLeft:[left,90],paddingBottomRight:[30,54],maxZoom:16,animate:false})
+    }
+    fitRoute.current()
+    return ()=>{fitRoute.current=()=>{};group.remove()}
+  },[routes,origin,destination,currentOrigin])
   useEffect(()=>{
     const view=map.current!,group=L.featureGroup().addTo(view)
     layerNames.slice(0,3).forEach((line,index)=>{

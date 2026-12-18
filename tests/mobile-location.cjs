@@ -1,0 +1,93 @@
+// Run after next build with node tests/mobile-location.cjs [build directory]
+// The browser only sees compiled local files. No device coordinates leave the test.
+const assert = require('node:assert/strict')
+const fs = require('node:fs')
+const path = require('node:path')
+const {chromium} = require('playwright')
+const routes = require('../lib/demo.json')
+const root = path.resolve(process.argv[2] || '.', '.next')
+
+async function run() {
+  const browser = await chromium.launch()
+  try {
+    const stop = routes.find(r => r.id === 'sample-tropical').stops.find(s => s[0] === 'Taytay Tiangge')
+    const [longitude, latitude] = stop[2]
+    const point = {longitude, latitude, accuracy: 11}
+    const page = await browser.newPage({
+      viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true,
+      serviceWorkers: 'block', permissions: ['geolocation'], geolocation: point
+    })
+    const errors = []
+    page.on('pageerror', error => errors.push(error.message))
+    page.setDefaultTimeout(6000)
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url())
+      if (url.host !== 'local.test') return route.abort()
+      const file = url.pathname === '/' ? 'server/app/index.html' : url.pathname.replace(/^\/_next\//, '')
+      const target = path.resolve(root, file)
+      return target.startsWith(root + path.sep) && fs.existsSync(target)
+        ? route.fulfill({path:target}) : route.abort()
+    })
+    const button = name => page.getByRole('button', {name,exact:true})
+    const from = page.getByRole('textbox', {name:'From',exact:true})
+    const to = page.getByRole('textbox', {name:'To',exact:true})
+    await page.goto('https://local.test/')
+    await page.locator('.ride-screen .leaflet-container').waitFor()
+    const samples = page.getByRole('checkbox',{name:'Show sample routes'})
+    await button('Map options').click()
+    if (await samples.count()) await samples.check()
+    await button('Done').click()
+    await button('Use my location').click()
+    await page.waitForFunction(() => document.querySelector('.point-row input').value === 'Your location')
+    await to.fill('Sta. Lucia East Grand Mall')
+    await button('Find ride').click()
+    await button('Mark done · Next').waitFor()
+    const sheet = page.locator('.trip-sheet')
+    assert.match(await sheet.innerText(), /TROPICAL/)
+    assert.doesNotMatch(await sheet.innerText(), /QUIAPO/)
+    await button('Track my ride').click()
+    await button('Use as start').waitFor()
+    await button('Mark done · Next').click()
+    assert.match(await sheet.innerText(), /Hotel Sogo/)
+    await button('Use as start').click()
+    assert.equal(await from.inputValue(), 'Your location')
+    await button('Swap start and destination').click()
+    assert.equal(await to.inputValue(), 'Your location')
+    await button('Swap start and destination').click()
+    await button('Pin start').click()
+    await page.locator('.map-stage').click({position:{x:152,y:160}})
+    assert.match(await from.inputValue(), /^14\./)
+    await page.context().setGeolocation({...point,accuracy:1500})
+    await button('Use my location').click()
+    await button('Use estimate').waitFor()
+    assert.notEqual(await from.inputValue(), 'Your location')
+    await button('Use estimate').click()
+    assert.equal(await from.inputValue(),'Your location')
+    await button('Use my location').click()
+    await button('Use estimate').waitFor()
+    await from.fill('Taytay Tiangge')
+    await page.context().setGeolocation(point)
+    await page.getByRole('button',{name:/Taytay Tiangge/}).first().waitFor()
+    assert.equal(await from.inputValue(),'Taytay Tiangge')
+    await page.context().setGeolocation(null)
+    await button('Use my location').click()
+    await page.getByText(/Location unavailable/).waitFor()
+    await page.context().clearPermissions()
+    await button('Use my location').click()
+    await page.getByText(/Allow location/).waitFor()
+    assert.equal(await from.inputValue(),'Taytay Tiangge')
+    await button('Dark mode').click()
+    for (const width of [320,360,390,430]) {
+      await page.setViewportSize({width,height:740})
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth),width)
+    }
+    await button('ParaPo · Open standard planner').click()
+    await button('Full-screen map').click()
+    assert.equal(await from.inputValue(),'Taytay Tiangge')
+    assert.deepEqual(errors,[])
+    console.log('Mobile location and ride checks passed')
+  } finally {
+    await browser.close()
+  }
+}
+run().catch(error => {console.error(error);process.exitCode=1})

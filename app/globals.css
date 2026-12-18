@@ -368,3 +368,111 @@ html[data-theme=dark] .map-card .leaflet-tile-pane{filter:invert(.9) hue-rotate(
   .ride-mobile .ride-sign {white-space:normal;overflow-wrap:anywhere}
   .trip-screen .live-search input,.trip-form input {font-size:16px}
 }
+
+/* One planner, shared by the map sheet and the standard layout. */
+.ride-form {display:grid;gap:6px;min-width:0}
+.ride-fields {position:relative;border:1px solid var(--line);border-radius:14px;padding:0 50px 0 12px}
+.point-row {display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;align-items:center}
+.point-row+.point-row .place-field {border-top:1px solid var(--line)}
+.origin-dot {justify-self:center;height:11px;width:11px;border-radius:50%;background:#2874e8;box-shadow:0 0 0 4px #2874e81c}
+.drop-pin {justify-self:center;color:#ae472b}
+html[data-theme=dark] .drop-pin {color:#ffaf8b}
+.ride-fields label {display:block;font-size:0}
+.ride-fields .place-field input:not([type=checkbox]) {
+  width:100%;background:transparent;color:var(--forest);border:0;border-radius:4px;padding:10px 0;
+  font-size:16px;line-height:1.4;min-height:50px;font-weight:500;text-overflow:ellipsis
+}
+.ride-fields input::placeholder {color:var(--muted);opacity:1;font-weight:400}
+.ride-fields input:focus-visible {outline-offset:0}
+.ride-fields .place-options {position:static;border:0;border-radius:0;box-shadow:none;background:transparent;max-height:min(22dvh,180px);overscroll-behavior:contain}
+.ride-fields .place-options button {min-height:44px;padding:8px 0;line-height:1.4;font-weight:500;overflow-wrap:anywhere}
+.ride-fields .place-options small {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:12px}
+.ride-fields .place-options svg {display:none}
+.reverse-ride {position:absolute;right:4px;top:calc(50% - 22px);width:44px;height:44px;display:grid;place-items:center}
+.pin-tools,.ride-actions,.fix-status {display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:0 8px;font-size:13px;line-height:1.35;font-weight:500}
+.pin-tools button,.ride-actions button,.fix-status button,.open-map {min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.pin-tools button:first-child,.fix-status button,.open-map,.ride-actions button {color:#196447;font-weight:600}
+html[data-theme=dark] :is(.pin-tools button:first-child,.fix-status button,.open-map,.ride-actions button) {color:#9bdfc9}
+.pin-tools button[aria-pressed=true],.ride-actions button[aria-pressed=true] {text-decoration:underline;text-underline-offset:4px}
+.fix-status {color:var(--muted);margin-top:4px}
+.ride-form .primary {min-height:50px;gap:10px;font-size:16px;border-radius:12px}
+.standard-planner .workspace {margin:0}
+.standard-planner .trip-card h1 {font-size:28px;font-weight:600;line-height:1.2;letter-spacing:-.035em}
+.open-map {margin:4px 0 10px;font-size:14px}
+.planner-more summary,.examples summary {cursor:pointer;padding-block:14px;font-size:14px}
+.planner-more label {margin-top:8px}
+.examples .intro-route {margin:12px auto}
+.standard-planner .map-status {color:var(--muted)}
+body:has(.ride-screen) {overflow:hidden}
+body:has(.ride-screen) > .policy-links {display:none}
+.ride-screen {height:100dvh;display:flex;flex-direction:column;isolation:isolate;overflow:hidden}
+.ride-screen .map-stage {position:relative;flex:1;min-height:0;background:var(--paper)}
+.ride-screen .live-canvas {position:absolute;inset:0;border:0;width:100%;height:100%}
+.ride-screen .map-bar {position:absolute;inset:max(12px,env(safe-area-inset-top)) 14px auto;display:flex;gap:8px;pointer-events:none}
+.map-bar button,.map-locate {pointer-events:auto;display:grid;place-items:center;color:var(--forest);background:var(--white);width:44px;height:44px;border-radius:50%;box-shadow:0 2px 8px #17271d26,0 0 0 1px #22392d0a}
+.map-bar button svg,.map-locate svg,.sheet-title svg {width:19px;height:19px;stroke-width:1.8}
+.map-bar .map-brand {width:auto;border-radius:14px;display:flex;gap:7px;padding-inline:13px;margin-right:auto;font-size:18px;font-weight:600;letter-spacing:-.035em}
+.map-brand svg {color:#196447}
+.night .map-brand svg {color:#9bdfc9}
+.map-locate {position:absolute;right:14px;bottom:36px;color:#2261c7}
+.night .map-locate {color:#9fcaff}
+.map-locate[aria-pressed=true] {background:#215fbe;color:white}
+.ride-screen .trip-flag {border-radius:50% 50% 50% 0;background:#b44423;box-shadow:0 2px 6px #0003;rotate:-45deg}
+.ride-screen .trip-flag::before {content:'';display:block;background:white;border-radius:50%;width:8px;height:8px;margin:6px}
+.ride-screen .leaflet-control-attribution {margin-bottom:10px;font-size:10px}
+.ride-screen .leaflet-bottom.leaflet-left {bottom:10px}
+.ride-screen .trip-sheet {
+  position:relative;display:block;flex:none;width:100%;padding:10px 18px max(16px,env(safe-area-inset-bottom));margin-top:-8px;
+  border-radius:24px 24px 0 0;max-height:58dvh;overflow-y:auto;box-shadow:0 -2px 16px #0f241b17;
+  font-size:15px;line-height:1.45
+}
+.ride-screen .trip-sheet:has(.ride-options),.ride-screen.sheet-expanded .trip-sheet,.ride-screen .trip-sheet:has(.place-options) {max-height:78dvh}
+.ride-screen .sheet-title {display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.ride-screen .sheet-title :is(h1,h2) {font-size:clamp(16px,4.8vw,21px);font-weight:600;line-height:1.2;letter-spacing:-.03em}
+.ride-screen .sheet-title>button:last-child {width:44px;flex:none;display:grid;place-items:center;margin-right:-8px}
+.ride-screen .sheet-title h2.edit-route {display:block;text-align:left;font-size:16px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+.ride-screen .sheet-body {min-width:0;margin:0}
+.ride-screen .ride-actions {border-top:1px solid var(--line)}
+.ride-screen .ride-choices button:only-child {max-width:100%;border:0;padding:8px 0;background:transparent;box-shadow:none}
+.ride-screen .ride-choices button:only-child strong::before {content:none}
+.ride-screen .ride-choices button {flex-shrink:0;overflow-wrap:anywhere}
+.ride-screen .ride-options {display:grid;gap:16px}
+.ride-options legend {font-size:14px;font-weight:600}
+.ride-options fieldset {padding:0;min-width:0;border:0}
+.ride-options fieldset label,.ride-options>a {display:flex;align-items:center;gap:10px;font-size:14px;min-height:44px}
+.ride-options input[type=checkbox] {accent-color:#225f47;width:18px;height:18px}
+.ride-options .map-layer-buttons {margin-top:8px}
+.ride-options .map-layer-buttons button[aria-pressed=true] {background:#236746;color:#fff}
+.ride-screen .next-ride-card {overflow-wrap:anywhere}
+.ride-screen .guide-actions {flex-wrap:nowrap}
+.ride-screen .guide-actions .primary {flex:1}
+.ride-screen .notice a {text-decoration:underline}
+@media(min-width:761px) and (min-height:541px) {
+  .ride-screen .trip-sheet {position:absolute;left:20px;bottom:24px;width:min(420px,43vw);max-height:calc(100dvh - 106px);border-radius:22px;box-shadow:0 3px 18px #132b2026}
+  .ride-screen .leaflet-bottom.leaflet-left {left:50%}
+}
+@media(max-height:560px) {
+  .ride-screen .trip-sheet {max-height:68dvh}
+  .ride-screen .map-stage {min-height:0}
+  .ride-screen .map-locate {bottom:18px}
+  .ride-screen .trip-sheet:focus-within {max-height:86dvh}
+}
+@media(max-width:355px) {
+  .ride-screen .trip-sheet {padding-inline:12px}
+  .pin-tools {font-size:12px;gap:0 4px}
+}
+
+.ride-screen .point-row > :first-child {align-self:start;margin-top:16px}
+.ride-screen .point-row > .origin-dot {margin-top:20px}
+.ride-screen.night .ride-fields .place-options {background:transparent}
+.ride-screen .ride-options .policy-links {padding:0;justify-content:start;min-height:44px}
+.ride-screen .trip-sheet .guide-actions {bottom:calc(-1 * max(16px,env(safe-area-inset-bottom)));padding:8px 0 max(16px,env(safe-area-inset-bottom))}
+.ride-screen .trip-sheet .guide-actions button {min-height:48px}
+.ride-screen .ride-choices {padding-block:0;margin-block:0 6px}
+.ride-screen .ride-choices button:only-child {padding-block:4px}
+.ride-screen .next-ride-card {padding-top:0}
+.ride-screen .ride-choices button:only-child small {font-size:13px}
+.ride-screen .trip-sheet:has(.ride-guide) {max-height:70dvh}
+.ride-screen .sheet-body .notice {font-size:14px;line-height:1.5}
+@media(prefers-reduced-motion:reduce){.guide-progress span{transition:none}}
+.still-map .guide-progress span {transition:none}

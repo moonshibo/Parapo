@@ -2,9 +2,10 @@
 import { FormEvent,useEffect,useMemo,useRef,useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
-import { ArrowDownUp,ArrowRight,BusFront,Footprints,LocateFixed,MapPin,Navigation,Route as RouteIcon,Signpost,Clock3 } from 'lucide-react'
+import { ArrowDownUp,ArrowRight,BusFront,Footprints,LocateFixed,MapPin,Maximize2,Route as RouteIcon,Signpost,Clock3 } from 'lucide-react'
 import {tripLines} from '../lib/trip-lines'
 import {RideGuide} from './RideGuide'
+import {useStartingPoint} from './useStartingPoint'
 import TripScreen from './TripScreen'
 import {stationLandmarkMatch} from '../lib/mrt-landmarks'
 import Header from './Header'
@@ -40,7 +41,7 @@ function PlaceField({label,value,placeholder,demo,onChange}:{label:string;value:
   const [places,setPlaces]=useState<Place[]>([])
   const [focused,setFocused]=useState(false)
   useEffect(()=>{
-    if(!focused) return
+    if(!focused || !value.trim() || value==="Your location" || pointFromText(value)) return
     let current=true
     const timer=setTimeout(async()=>{
       const query=value.trim()
@@ -63,7 +64,7 @@ function PlaceField({label,value,placeholder,demo,onChange}:{label:string;value:
     return ()=>{current=false;clearTimeout(timer)}
   },[value,demo,focused])
   return <div className="place-field" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setFocused(false)}}>
-    <label>{label}<input required autoComplete="off" value={value} placeholder={placeholder} onFocus={()=>setFocused(true)} onChange={e=>{setPlaces([]);onChange(e.target.value)}} onKeyDown={e=>{if(e.key==='Escape')setFocused(false)}}/></label>
+    <label>{label}<input required autoComplete="off" value={value} placeholder={placeholder} onFocus={e=>{if(value==="Your location")e.target.select();setFocused(true)}} onChange={e=>{setFocused(true);setPlaces([]);onChange(e.target.value)}} onKeyDown={e=>{if(e.key==='Escape' && focused){e.preventDefault();setFocused(false)}}}/></label>
     {focused && places.length>0 && <div className="place-options" aria-label={label+' suggestions'}>
       {places.map((place,i)=><button type="button" key={place.name+i} onClick={()=>{onChange(place.name,place);setFocused(false)}}><MapPin size={15}/><span>{place.name}<small>{stationLandmarkMatch(place.name,value)?'Station serving this area · onward travel may be needed':place.description}</small></span></button>)}
     </div>}
@@ -97,7 +98,30 @@ export default function Planner() {
   const [selected,setSelected]=useState('')
   const [error,setError]=useState('')
   const [busy,setBusy]=useState(false)
-  const [gps,setGps]=useState(false)
+  const [mapOpen,setMapOpen]=useState<boolean>()
+  const [small,setSmall]=useState(false)
+  const fullMap=mapOpen??small
+  const revision=useRef(0)
+  useEffect(()=>{
+    const media=window.matchMedia('(max-width: 760px), (max-height: 540px) and (pointer: coarse)')
+    const update=()=>setSmall(media.matches)
+    update()
+    media.addEventListener('change',update)
+    return ()=>media.removeEventListener('change',update)
+  },[])
+  const gps=useStartingPoint(point=>setPoint('origin',point,'Your location'))
+  function invalidate() {
+    revision.current++
+    setBusy(false)
+    setSearch(undefined)
+    setError('')
+    setPinTarget(undefined)
+    setSelected('')
+  }
+  function locate() {
+    invalidate()
+    gps.locate()
+  }
   const trips=useMemo(()=>search?findTrips(search.nearby,search.from.point,search.to.point).filter(trip=>{
     if(search.to.name==='SM East Ortigas · Cubao terminal' && trip.route.id==='ayala-fx')return false
     if(search.to.name==='SM City Cubao' && search.from.point[0]>121.09 && search.from.point[0]<121.11 && trip.route.id==='demo-1')return false
@@ -182,9 +206,12 @@ export default function Planner() {
 
   async function plan(event:FormEvent) {
     event.preventDefault()
-    setError('');setBusy(true);setSearch(undefined);setSelected('')
+    if(gps.busy || gps.candidate)return
+    const request=++revision.current
+    setError('');setBusy(true);setSearch(undefined);setSelected('');setPinTarget(undefined)
     try {
       const [from,to]=await Promise.all([resolve(origin,originPlace,demo),resolve(destination,destinationPlace,demo)])
+      if(request!==revision.current)return
       if(!from || !to) {
         setError('Choose a landmark from the list or pin the location on the map.')
         return
@@ -196,6 +223,7 @@ export default function Planner() {
         const {data,error:requestError}=await supabase!.rpc('nearby_routes',{origin_lng:from.point[0],origin_lat:from.point[1]})
         if(requestError) throw requestError
         const {data:onward,error:onwardError}=await supabase!.rpc('nearby_routes',{origin_lng:to.point[0],origin_lat:to.point[1]})
+        if(request!==revision.current)return
         if(onwardError) throw onwardError
         const nearby=[...((data??[]) as Route[]),...railRoutes]
         const onwardRoutes=(onward??[]) as Route[]
@@ -205,87 +233,111 @@ export default function Planner() {
         setSearch(useCommunity?{from,to,nearby:sampleNearby(from.point),community:true}:{from,to,nearby,onward:onwardRoutes})
       }
     } catch {
-      setError('Route search is temporarily unavailable. Try again.')
-    } finally {setBusy(false)}
+      if(request===revision.current)setError('Route search is temporarily unavailable. Try again.')
+    } finally {if(request===revision.current)setBusy(false)}
   }
 
   function setPoint(target:'origin'|'destination',point:Point,name=coordinate(point)) {
-    setSearch(undefined)
-    const place={name,description:'Pinned location',point}
+    invalidate()
+    const place={name,description:name==='Your location'?'Device location':'Pinned location',point}
     if(target==='origin'){setOrigin(name);setOriginPlace(place)}
     else {setDestination(name);setDestinationPlace(place)}
   }
-  function locate() {
-    setError('')
-    if(!navigator.geolocation){setError('Location is unavailable in this browser. Pin your start on the map.');return}
-    setGps(true)
-    navigator.geolocation.getCurrentPosition(({coords})=>{
-      if(coords.accuracy>100){
-        setError('Your device estimates a radius of '+Math.round(coords.accuracy)+' m. Tap Pin start at your actual boarding point, or enable precise location and retry.')
-      }else{
-        setPoint('origin',[coords.longitude,coords.latitude],'My location')
-        setError('')
-      }
-      setGps(false)
-    },()=>{setError('Could not get your location. Allow location access or pin your start on the map.');setGps(false)},{enableHighAccuracy:true,maximumAge:0,timeout:20000})
-  }
-
   function loadSample(toName:string) {
     const from=demoPlaces.find(place=>place.name==='SM City Taytay')!
     const to=demoPlaces.find(place=>place.name===toName)!
-    setSearch(undefined);setError('');setOrigin(from.name);setOriginPlace(from);setDestination(to.name);setDestinationPlace(to)
+    gps.reset();invalidate();setOrigin(from.name);setOriginPlace(from);setDestination(to.name);setDestinationPlace(to)
   }
 
   const suggestLink='/suggest?from='+encodeURIComponent(origin)+'&to='+encodeURIComponent(destination)
   const displayOrigin=originPlace?.point ?? search?.from.point
   const displayDestination=destinationPlace?.point ?? search?.to.point
 
-  return <><Header/><main id="content" tabIndex={-1} className="shell">
-    <section className="intro">
-      <div className="intro-copy"><div className="eyebrow">Rizal & Metro Manila · Early access</div>
-        <h1>First time mo<br/><span>sa rutang ’to?</span></h1>
-        <p>Hanapin ang tamang karatula, alamin kung saan bababa, at kung ano ang sasabihin sa driver.</p>
-        <a href="#plan" className="plan-link"><Navigation size={19} aria-hidden="true"/>Plan your trip</a>
-      </div>
-      <ExampleRides/>
-    </section>
-    <div className="workspace">
-      <section id="plan" tabIndex={-1} className="card trip-card">
-        <h2><span className="section-icon"><Navigation size={18}/></span> Plan your trip</h2>
-        <p className="muted">Search landmarks or select a point on the map.</p>
-        <form onSubmit={plan} className="trip-form">
-          <div className="locations">
-            <PlaceField label="From" value={origin} demo={demo} placeholder="e.g. SM City Taytay" onChange={(v,p)=>{setSearch(undefined);setOrigin(v);setOriginPlace(p)}}/>
-            <button type="button" className="swap" aria-label="Swap start and destination" onClick={()=>{setSearch(undefined);setOrigin(destination);setDestination(origin);setOriginPlace(destinationPlace);setDestinationPlace(originPlace)}}><ArrowDownUp size={16}/></button>
-            <PlaceField label="To" value={destination} demo={demo} placeholder="e.g. SM City Cubao" onChange={(v,p)=>{setSearch(undefined);setDestination(v);setDestinationPlace(p)}}/>
-          </div>
-          <label>Trip preference <select value={preference} onChange={e=>{setPreference(e.target.value);setSelected('')}}><option value="direct">Fewer transfers</option><option value="rail">Prefer rail to reduce road travel</option></select></label><div className="form-tools"><button type="button" onClick={locate} disabled={gps}><LocateFixed size={15}/>{gps?'Locating…':'Use my location'}</button>
-          <button type="button" aria-pressed={pinTarget==='origin'} onClick={()=>setPinTarget(pinTarget==='origin'?undefined:'origin')}>Pin start</button>
-          <button type="button" aria-pressed={pinTarget==='destination'} onClick={()=>setPinTarget(pinTarget==='destination'?undefined:'destination')}>Pin destination</button></div>
-          {pinTarget && <p className="hint" role="status">Click the map to mark your {pinTarget==='origin'?'starting point':'destination'}.</p>}
-          {error && <div role="alert" className="notice"><p>{error}</p><Link href={suggestLink}>Suggest this trip <ArrowRight size={14}/></Link></div>}
-          <button className="primary" disabled={busy} type="submit">{busy?'Finding routes…':'Find my route'}<ArrowRight size={18}/></button>
-        </form>
-        {demo && <div className="sample-links">
+  function togglePin(target:'origin'|'destination') {
+    gps.reset()
+    setError('')
+    setPinTarget(pinTarget===target?undefined:target)
+  }
+  function pin(point:Point) {
+    if(!pinTarget)return
+    gps.reset()
+    setPoint(pinTarget,point)
+  }
+
+  const preferences=<>
+    <label>Trip preference
+      <select value={preference} onChange={e=>{setPreference(e.target.value);setSelected('')}}>
+        <option value="direct">Fewer transfers</option>
+        <option value="rail">Prefer rail</option>
+      </select>
+    </label>
+    {demo && <div className="sample-links">
           <button type="button" className="sample-link" onClick={()=>loadSample('SM City Cubao')}>Try Taytay → Cubao <ArrowRight size={14}/></button>
           <button type="button" className="sample-link" onClick={()=>loadSample('Taytay Tiangge')}>Compare rides to Tiangge <ArrowRight size={14}/></button>
         </div>}
-        {supabase && <label className="demo-toggle"><input type="checkbox" disabled={busy} checked={demo} onChange={e=>{setDemo(e.target.checked);setSearch(undefined);setOrigin('');setDestination('');setOriginPlace(undefined);setDestinationPlace(undefined);setError('')}}/> Show sample routes</label>}
-      </section>
-      <section className="card map-card">
-        <div className="map-heading"><h2><span className="section-icon"><MapPin size={19}/></span> Route map</h2><span className="map-status"><i/>{community?'Community sample routes':'Verified routes'}</span></div>
-        <Map vehicles={mapLines.some(r=>!r.context && r.mode==='rail')?rail.vehicles:[]} origin={displayOrigin} destination={displayDestination} routes={mapLines} onPin={point=>{if(pinTarget){setPoint(pinTarget,point);setPinTarget(undefined)}}}/>
-        <TripScreen choices={search && rideChoices.length > 0 && (
+        {supabase && <label className="demo-toggle"><input type="checkbox" disabled={busy} checked={demo} onChange={e=>{gps.reset();invalidate();setDemo(e.target.checked);setOrigin('');setDestination('');setOriginPlace(undefined);setDestinationPlace(undefined);setError('')}}/> Show sample routes</label>}
+  </>
+  const form=<form className="ride-form" onSubmit={plan}>
+    <div className="ride-fields">
+      <div className="point-row">
+        <span className="origin-dot" aria-hidden="true"/>
+        <PlaceField label="From" value={origin} demo={demo} placeholder="Starting point" onChange={(v,p)=>{gps.reset();invalidate();setOrigin(v);setOriginPlace(p)}}/>
+      </div>
+      <div className="point-row">
+        <MapPin size={18} className="drop-pin" aria-hidden="true"/>
+        <PlaceField label="To" value={destination} demo={demo} placeholder="Saan ang punta?" onChange={(v,p)=>{invalidate();setDestination(v);setDestinationPlace(p)}}/>
+      </div>
+      <button type="button" className="reverse-ride" aria-label="Swap start and destination" onClick={()=>{
+        gps.reset();invalidate();setOrigin(destination);setDestination(origin)
+        setOriginPlace(destinationPlace);setDestinationPlace(originPlace)
+      }}><ArrowDownUp size={19}/></button>
+    </div>
+    {gps.message && <div role="status" className="fix-status">{gps.message}
+      {gps.candidate && <button type="button" onClick={gps.confirm}>Use estimate</button>}
+      {(gps.busy||gps.candidate) && <button type="button" onClick={gps.reset}>Cancel</button>}
+    </div>}
+    {pinTarget && <p className="hint" role="status">Tap the map to set your {pinTarget==='origin'?'start':'destination'}.</p>}
+    {error && <div role="alert" className="notice"><p>{error}</p><Link href={suggestLink}>Suggest this trip</Link></div>}
+    <div className="pin-tools">
+      <button type="button" disabled={gps.busy} onClick={locate}><LocateFixed size={16}/>{gps.busy?'Locating…':'Use my location'}</button>
+      <button type="button" aria-pressed={pinTarget==='origin'} onClick={()=>togglePin('origin')}>Pin start</button>
+      <button type="button" aria-pressed={pinTarget==='destination'} onClick={()=>togglePin('destination')}>Pin destination</button>
+    </div>
+    <button className="primary" disabled={busy || gps.busy || !!gps.candidate} type="submit">{busy?'Finding routes…':'Find ride'}<ArrowRight size={18}/></button>
+  </form>
+
+  if(fullMap)return <TripScreen choices={search && !rideChoices.length ? <div className="notice" role="status">No ride found near these points. Try pinning a nearby boarding stop or <Link href={suggestLink}>suggest this route</Link>.</div> : search && (
           <nav className="ride-choices" aria-label="Choose a ride">
             {rideChoices.map(choice => (
               <button type="button" key={choice.id} aria-pressed={selectedRide === choice.id}
                 onClick={() => setSelected(choice.id)}>
                 <strong>{choice.label}</strong>
-                <small>{choice.detail}{community && ' · Community route'}</small>
+                <small>{choice.detail}{community && ' · Community route'}{mapLines.some(r=>r.geometrySource==='approximate') && selectedRide===choice.id && ' · Approx. path'}</small>
               </button>
             ))}
           </nav>
-        )} guide={(guided,expanded,onExit)=>search && <RideGuide guided={guided} expanded={expanded} onExit={onExit} key={[search.from.point,search.to.point,transfer?.inbound.route.id,transfer?.onward.route.id,active?.route.id,selected].join("|")} legs={transfer?[transfer.inbound,transfer.onward]:active && selected!=="walk"?[active]:[]} to={search.to.name}/>} searchForm={<form className="live-search" onSubmit={plan}><PlaceField label="From" value={origin} demo={demo} placeholder="Starting landmark" onChange={(v,p)=>{setOrigin(v);setOriginPlace(p);setSearch(undefined)}}/><PlaceField label="To" value={destination} demo={demo} placeholder="Saan ang punta?" onChange={(v,p)=>{setDestination(v);setDestinationPlace(p);setSearch(undefined)}}/><button disabled={busy} className="primary">{busy?'Searching…':'Find ride'}</button>{error&&<p role="status">{error}</p>}</form>} summary={search ? [search.from.name+" → "+search.to.name,transfer?transfer.inbound.route.alias+" → "+transfer.onward.route.alias:selected==="walk"?"Walk":active?.route.name??"Walk"].join(" · ") : ""} renderMap={(position,layers,dark,accuracy)=><LiveMap dark={dark} accuracy={accuracy} layers={layers} position={position} origin={displayOrigin} destination={displayDestination} routes={mapLines}/>}/>
+        )} guide={(guided,expanded,onExit)=>search && rideChoices.length>0 && <RideGuide guided={guided} expanded={expanded} onExit={onExit} key={[search.from.point,search.to.point,transfer?.inbound.route.id,transfer?.onward.route.id,active?.route.id,selected].join("|")} legs={transfer?[transfer.inbound,transfer.onward]:active && selected!=="walk"?[active]:[]} to={search.to.name}/>}
+    summary={search?search.from.name+' → '+search.to.name:''} searchForm={form}
+    pinning={!!pinTarget} locating={gps.busy} onLocate={locate}
+    fromFix={point=>{gps.reset();setPoint('origin',point,'Your location')}}
+    onEdit={()=>{invalidate();gps.reset()}}
+    onExit={()=>{setMapOpen(false);setPinTarget(undefined)}}
+    options={<>{preferences}<Link href={suggestLink}>Suggest a route</Link><div className="policy-links"><Link href="/privacy">Privacy</Link><Link href="/terms">Terms</Link></div></>}
+    renderMap={(position,layers,dark,accuracy)=><LiveMap dark={dark} accuracy={accuracy??gps.candidate?.accuracy}
+      layers={layers} position={position??gps.candidate?.point} origin={displayOrigin} destination={displayDestination}
+      currentOrigin={originPlace?.name==='Your location'} routes={mapLines} onPin={pin}/>}/>
+
+  return <><Header/><main id="content" tabIndex={-1} className="shell standard-planner">
+    <div className="workspace">
+      <section id="plan" tabIndex={-1} className="card trip-card">
+        <h1>Alam mo na kung saan sasakay</h1>
+        <button className="open-map" onClick={()=>setMapOpen(true)}><Maximize2 size={18}/>Full-screen map</button>
+        {form}
+        <details className="planner-more"><summary>Trip preferences &amp; samples</summary>{preferences}</details>
+      </section>
+      <section className="card map-card">
+        <div className="map-heading"><h2>Route map</h2><span className="map-status"><i/>{community?'Community routes':'Verified routes'}</span></div>
+        <Map vehicles={mapLines.some(r=>!r.context && r.mode==='rail')?rail.vehicles:[]} origin={displayOrigin} destination={displayDestination} routes={mapLines} onPin={pin}/>
         <div className="map-caption"><span><i className="legend-start"/> Start</span><span><i className="legend-end"/> Destination</span><span><i className="legend-line"/> Selected ride</span>{mapLines.some(r=>r.geometrySource==='road') && <span>Road shape from OpenStreetMap · confirm the vehicle's actual path.</span>}{mapLines.some(r=>r.geometrySource==='approximate') && <span>Approximate path while road geometry is unavailable.</span>}{routeLines.some(r=>r.context) && <span>Gray lines cross the selected ride. Check the boarding point before transferring.</span>}</div>
       </section>
     </div>
@@ -311,6 +363,7 @@ export default function Planner() {
         </ol>}
       <p className="hint">Times use approximate walk and ride speeds. Fares are estimates.</p>
     </section>:demo&&<p className="demo-note">Sample routes are for review. Confirm the path, stops and fare before riding.</p>}
+    <details className="corridor-notes examples"><summary>Example rides</summary><ExampleRides/></details>
     <aside className="community"><span className="section-icon"><Signpost size={21}/></span><div><strong>May alam kang ruta?</strong><p>Share a missing route, landmark, fare, or rail connection for the team to check.</p></div><Link href={suggestLink}>Suggest a route <ArrowRight size={16}/></Link></aside>
     <details className="corridor-notes"><summary>Antipolo and Taguig signboards</summary><p>From MRT Shaw, walk to Parklea and ask “Papasok po ba sa Antipolo Simbahan?” Riders report both the Simbahan and Tanay/Baras via Antipolo jeeps climb from Tikling toward Ynares. This guide covers the Tanay/Baras ride through Ynares. Confirm the cathedral stop separately.</p><p>Yellow-orange Metrolink buses can show the same Robinsons Antipolo and PITX terminals. At Tikling, C5 follows Ortigas Extension through Junction and Rosario toward Market! Market!, SM Aura and McKinley Hill. C6 turns toward SM Taytay and Tiangge, then Barkadahan, Arenda, Napindan, Lower Bicutan and DOST near East Service Road.</p><p>For PhilPlans or Makati, ask for the Ayala FX via C5. One rider reported ₱75. Confirm your own boarding point, fare and drop-off.</p><p>Commuter reports: <a href="https://www.reddit.com/r/HowToGetTherePH/comments/1x1u3bg/">C6 landmarks</a> · <a href="https://www.reddit.com/r/HowToGetTherePH/comments/1xugoor/">C5 signboards</a> · <a href="https://www.reddit.com/r/HowToGetTherePH/comments/1rout85/">Shaw boarding</a>.</p></details>
     <details className="corridor-notes"><summary>Taytay boarding and fare guide</summary><p>Highway via Tikling serves Ortigas Avenue Extension. For Antipolo Simbahan, ask to get off at Tiangge bukana, use the pedestrian crossing and look for the large TAYTAY TERMINAL sign. Confirm the Antipolo loading bay there.</p><p>Loob means Taytay Bayan. For Pasig Palengke, ask the minibus crew whether the trip passes Bayan. For Taytay Doctors, confirm a PAROLA / CAINTA jeep passes the hospital.</p><p>Sample pins and distances are approximate. Traditional jeep estimates use ₱14 for the first 4 km and ₱2 per additional km. A 20% student discount gives ₱11.20 before matrix rounding. Modern jeepneys and minibuses have separate rates. Check the posted fare matrix.</p></details>
