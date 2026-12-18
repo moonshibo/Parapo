@@ -20,7 +20,7 @@ const ortigas:Reference[]=[
 ]
 // Bridge area only. The terminal entrance and alley are not surveyed pins.
 const jennys:Reference=['Jenny’s Bridge / Westbank Floodway',121.09282,14.5901]
-export const jennyWalk='Walk under Jenny’s Bridge toward the Marikina-bound jeeps. Look for Ligaya or Ayala Malls Feliz signs. Keep walking, then turn right for the JRFMTODA queue on Jenny’s Avenue.'
+export const jennyWalk='Walk under Jenny’s Bridge toward the Marikina-bound jeeps. Look for Ligaya or Ayala Malls Feliz signs. Allow about 5 minutes on foot, then turn right for the JRFMTODA queue on Jenny’s Avenue.'
 const pasig:Reference[]=[
   ['Robinsons Cainta',121.11329,14.58586],
   ['SM City East Ortigas',121.10476,14.58875],
@@ -52,7 +52,11 @@ export const landmarkAliases:Record<string,string>={
   'sm taytay':'SM City Taytay','sm east ortigas':'SM City East Ortigas',
   'sm sta mesa':'V. Mapa','sm santa mesa':'V. Mapa','sm city sta mesa':'V. Mapa',
   'cubao':'SM City Cubao','quiapo':'Isetann / Quiapo','junction':'Cainta Junction / Big R',
-  'lifehomes':'Lifehomes / Lucky Gold Plaza','jennys':jennys[0],'jenis':jennys[0],'jennys bridge':jennys[0],'jrfmtoda':jennys[0],'rtu pasig':'RTU Pasig / Maybunga',
+  'lifehomes':'Lifehomes / Lucky Gold Plaza','jennys':jennys[0],'jenis':jennys[0],'jennys bridge':jennys[0],'jrfmtoda':jennys[0],
+  'sm center angono rizal':'SM Center Angono / Angono Diversion Road','sm angono':'SM Center Angono / Angono Diversion Road','sm center angono':'SM Center Angono / Angono Diversion Road',
+  'muzon':'Muzon / Manila East Road','muzon taytay':'Muzon / Manila East Road',
+  'tropical':'Tropical / Sta. Lucia','crossing shaw':'EDSA Shaw Crossing','crossing':'EDSA Shaw Crossing','shaw crossing':'EDSA Shaw Crossing','binangonan':'Binangonan Palengke',
+  'marikina sports center':'Marikina Stoplight / Sports Center','marikina stoplight':'Marikina Stoplight / Sports Center','ligaya':'Ligaya / Puregold Ligaya','feliz':'Ayala Malls Feliz','megamall':'SM Megamall','rtu pasig':'RTU Pasig / Maybunga',
   'rizal technological university pasig':'RTU Pasig / Maybunga'
 }
 
@@ -74,20 +78,66 @@ const aurora:Reference[]=[
   ['Katipunan / Aurora Boulevard',121.0732,14.6308],
   ['Anonas / Aurora Boulevard',121.0648,14.6280]
 ]
-const access:Stop=[jennys[0],'Look for the black JRFMTODA tricycles. Confirm the fare and ask “Sa eskinita papuntang RTU Pasig po, puwede?”',[jennys[1],jennys[2]]]
+const access:Stop=[jennys[0],'Look for the black JRFMTODA tricycles. ₱17 student fare reported for this tricycle leg. Confirm the fare and ask “Sa eskinita papuntang RTU Pasig po, puwede?”',[jennys[1],jennys[2]]]
 export const rtuLink:Route={
   id:'jennys-rtu',name:'Jenny’s to RTU Pasig',alias:'JRFMTODA',mode:'tricycle',fare_estimate:null,
   stops:[access,['RTU Pasig / Maybunga','Get off at the eskinita for RTU Pasig. Ask the driver to point out the alley, then walk straight a short distance to campus.',[121.09976,14.57309]]],
   points:[access[2],[121.09976,14.57309]]
+}
+
+// Directional community references. Mall and road pins are approximate.
+const mall='SM Center Angono / Angono Diversion Road'
+const muzon='Muzon / Manila East Road'
+const highway:Reference[]=[[mall,121.15446,14.53086],[muzon,121.14435,14.54398]]
+const towardTaytay=segment(highway,'Manila East Road','Taytay')
+const towardBinangonan=segment(highway,'Manila East Road','Binangonan',true)
+towardTaytay[0][1]='Use the outer mall exit on Angono Diversion Road. Use a marked crossing to reach the Taytay-bound side for Tropical or Crossing. Confirm the loading area.'
+towardBinangonan[1][1]='Use the outer mall exit on Angono Diversion Road. Stay on the mall side for Binangonan. Confirm the loading area.'
+const student='₱17 student fare reported for this tricycle leg. Confirm before boarding.'
+const home='Walk left from the terminal toward the Marikina Stoplight jeep queue by the footbridge. For Rizal, wait on the Taytay-bound side. Confirm the direction before boarding.'
+const crowd='Rush hour tip: if rides are full, try the Lifehomes footbridge where passengers often get off. Use designated crossings. Seats are not guaranteed.'
+const fallback='If direct rides are full, ask an Antipolo Simbahan driver for Tikling. Transfer there to a Binangonan jeep only if it serves your stop. Seats can be scarce at Tikling too.'
+const eastJenny:Stop=[jennys[0],'Use the Taytay-bound side at the footbridge near the Marikina Stoplight queue. '+crowd,access[2]]
+const returnRoad=segment(pasig,'Ortigas Avenue Extension','Cainta',true).map(s=>s[0]===jennys[0]?eastJenny:s)
+const marikina:Stop[]=[
+  [jennys[0],'Look under the bridge for the Marikina-bound jeep or minibus. There are stops on both sides of the footbridge. Ask “Pa-Marikina Stoplight po ba?”',access[2]],
+  ['Ligaya / Puregold Ligaya','Ask for Ligaya before the Marcos Highway turn.',[121.09389,14.61832]],
+  ['Ayala Malls Feliz','Ask the crew for the mall unloading point.',[121.0926,14.61942]],
+  ['Marikina Stoplight / Sports Center','Confirm the Stoplight unloading point by the sports center.',[121.09764,14.63417]]
+]
+function service(id:string,mode:Route['mode'],alias:string,stops:Stop[]):Route{
+  return {id,mode,alias,name:stops[0][0]+' → '+stops[stops.length-1][0],stops,points:stops.map(s=>s[2]),fare_estimate:null}
+}
+export const otherServices=[
+  service('rtu-jennys','tricycle','JRFMTODA',[
+    [rtuLink.stops[1][0],'Walk back through the eskinita. Look for a black JRFMTODA tricycle to Jenny’s. '+student,rtuLink.stops[1][2]],
+    [jennys[0],home,access[2]]
+  ]),
+  service('jennys-marikina','jeep','MARIKINA STOPLIGHT',marikina),
+  service('jennys-minibus','minibus','MARIKINA STOPLIGHT',marikina),
+  // G-Liner riders must confirm the actual terminus.
+  service('jennys-gliner','bus','G-Liner · Taytay / Angono',[
+    [jennys[0],'Check the G-Liner destination with the conductor. '+eastJenny[1],access[2]],
+    ...returnRoad.slice(returnRoad.indexOf(eastJenny)+1),...east,...south,...towardBinangonan
+  ]),
+  // Only the observed endpoints are eligible. No intermediate FX pickup inferred.
+  service('angono-megamall','uv','MEGAMALL',[
+    [mall,'Ask for the Megamall FX on the Taytay-bound side of Angono Diversion Road. Confirm seats and drop-off. Origin terminal unconfirmed.',towardTaytay[0][2]],
+    ['SM Megamall','Confirm the unloading bay and mall entrance.',[121.0561,14.5851]]
+  ])
+]
+export function riderNotes(route:Route,board:Stop,exit:Stop){
+  if(route.id==='parklea-binangonan' && [jennys[0],pasig[4][0]].includes(board[0]) && route.stops.indexOf(exit)>route.stops.findIndex(s=>s[0]==='Tikling'))return fallback
+  return ''
 }
 export function withRoadStops(route:Route):Route{
   const s=route.stops
   const last=s[s.length-1]
   let stops:Stop[]
   switch(route.id){
-    case 'sample-tropical':stops=[s[0],puregold,s[1],market,sm,medical,s[2],...west,last];break
-    case 'sample-crossing':stops=[s[0],market,sm,medical,tikling,...west,...toIPI,...s.slice(-3)];break
-    case 'sample-quiapo':stops=[s[0],puregold,s[1],market,sm,medical,tikling,...west,...toIPI,...toManila.slice(0,-1),last];break
+    case 'sample-tropical':stops=[...towardTaytay,puregold,s[1],market,sm,medical,s[2],...west,last];break
+    case 'sample-crossing':stops=[...towardTaytay,puregold,s[0],market,sm,medical,tikling,...west,...toIPI,...s.slice(-3)];break
+    case 'sample-quiapo':stops=[s[0],[mall,'Use the outer exit and ask for the Quiapo-bound bus stop toward Taytay. Confirm with the conductor.',towardTaytay[0][2]],towardTaytay[1],puregold,s[1],market,sm,medical,tikling,...west,...toIPI,...toManila.slice(0,-1),last];break
     case 'tropical-tiangge':stops=[s[0],...east,...south.slice(0,4),last];break
     case 'demo-1':
       stops=[...north.slice(0,3),s[0],medical,tikling,...west,tropical,...segment(aurora,'Aurora Boulevard','Cubao'),last]
@@ -97,9 +147,9 @@ export function withRoadStops(route:Route):Route{
     case 'sierra-junction':stops=[tikling,...west];break
     case 'tikling-sm':stops=south.slice(0,3);break
     case 'parklea-binangonan':case 'parklea-tanay':case 'parklea-simbahan':
-      stops=[s[0],s[1],...segment(pasig,'Ortigas Avenue Extension','Cainta',true),...east,
-        ...(route.id==='parklea-binangonan'?south:[south[0]]),...s.slice(route.id==='parklea-binangonan'?7:6)];break
-    case 'tikling-binangonan':stops=[...south,...s.slice(2)];break
+      stops=[s[0],s[1],...returnRoad,...east,
+        ...(route.id==='parklea-binangonan'?[...south,...towardBinangonan]:[south[0]]),...s.slice(route.id==='parklea-binangonan'?8:6)];break
+    case 'tikling-binangonan':stops=[...south,...towardBinangonan,...s.slice(3)];break
     case 'ayala-fx':stops=[s[0],...west,s[3],...toIPI.slice(5),...s.slice(6)];break
     case 'lifehomes-cubao':stops=[s[0],...toIPI.slice(5),...s.slice(2)];break
     case 'sm-east-cubao':stops=[s[0],...toIPI.slice(2),...s.slice(5)];break

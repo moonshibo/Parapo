@@ -86,6 +86,30 @@ async function run() {
     await checkScript()
     assert.match(await page.locator('.next-ride-card > strong').innerText(), /STI/)
     await button('Edit trip').click()
+    for(const [start,end,expected] of [
+      ['SM Angono','Crossing',/outer mall exit/],
+      ['Muzon','Cubao',/TROPICAL/],
+      ['Jenny’s','Marikina Stoplight',/Marikina-bound/],
+      ['RTU Pasig','Puregold Taytay',/₱17/]
+    ]){
+      await from.fill(start)
+      await to.fill(end)
+      await button('Find ride').click()
+      await button('Mark done · Next').waitFor()
+      assert.match(await checkpoint.innerText(),expected)
+      if(start==='Muzon'){
+        const choices=await page.locator('.ride-choices').innerText()
+        assert.match(choices,/TROPICAL → Cubao/i)
+        assert.match(choices,/TROPICAL → LRT-2/i)
+      }
+      if(start==='RTU Pasig'){
+        await button('Mark done · Next').click()
+        assert.match(await checkpoint.innerText(),/Walk left/)
+        await button('Mark done · Next').click()
+        assert.match(await checkpoint.innerText(),/Lifehomes/)
+      }
+      await button('Edit trip').click()
+    }
     const samples = page.getByRole('checkbox',{name:'Show sample routes'})
     await button('Map options').click()
     if (await samples.count()) await samples.check()

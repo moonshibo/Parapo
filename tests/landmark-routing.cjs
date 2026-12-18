@@ -42,3 +42,34 @@ assert.equal(lines.length,1)
 assert.deepEqual(lines[0].points[0],ride.board[2])
 assert.ok(!lines[0].stops.some(stop=>stop[0]==='Tikling'))
 console.log('Directional boarding, transfers, distance and map checks passed')
+
+const sm=pt('SM Center Angono'),muzon=pt('Muzon'),cubao=pt('SM City Cubao')
+for(const to of ['EDSA Shaw','Tropical','Binangonan']){
+  const trip=first(sm,to)
+  assert.match(trip.board[0],/^SM Center Angono/)
+  assert.match(trip.board[1],to==='Binangonan'?/mall side/:/marked crossing/)
+}
+assert.deepEqual(f(r,sm,pt('EDSA Shaw')).map(t=>t.route.mode).sort(),['jeep','minibus'])
+assert.equal(first(sm,'SM Megamall').route.mode,'uv')
+assert.match(first(muzon,'Binangonan').board[0],/^Muzon/)
+for(const here of [muzon,[121.149,14.537],[121.1416,14.5495]]){
+  const routes=c(r,here,cubao)
+  for(const id of ['demo-1','lrt-2-1']){
+    const link=routes.find(t=>t.inbound.route.id==='sample-tropical' && t.onward.route.id===id)
+    assert.ok(link,id)
+    assert.match(link.inbound.exit[0],/^Tropical/)
+    assert.ok(link.inbound.first<100)
+  }
+}
+const mid=[121.149,14.537]
+assert.match(first(mid,'Tropical').board[1],/Estimated road section/)
+assert.match(first(mid,'Binangonan').board[1],/Travel toward SM Center/)
+assert.ok(!f(r,mid,pt('SM Megamall')).some(t=>t.route.id==='angono-megamall'))
+assert.match(first('RTU','Jenny').board[1],/₱17/)
+assert.deepEqual(f(r,pt('Jenny'),pt('Marikina Stoplight')).map(t=>t.route.mode).sort(),['jeep','minibus'])
+for(const id of ['parklea-binangonan','jennys-gliner']){
+  const home=c(r,pt('RTU'),pt('Puregold')).find(t=>t.onward.route.id===id)
+  assert.equal(home.inbound.route.id,'rtu-jennys')
+  assert.match(home.onward.board[1],/Lifehomes/)
+}
+console.log('Angono, mid-road pins, Cubao alternatives and Jenny’s return passed')

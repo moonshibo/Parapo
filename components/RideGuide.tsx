@@ -1,6 +1,6 @@
 'use client'
 import {useEffect,useState} from 'react'
-import {jennyWalk} from '../lib/road-landmarks'
+import {jennyWalk,riderNotes} from '../lib/road-landmarks'
 import {modes,type findTrips} from '../lib/planner'
 import {stationName} from '../lib/rail'
 type Ride=ReturnType<typeof findTrips>[number]
@@ -17,6 +17,7 @@ export function RideGuide({boardPicker,legs,to,guided=true,expanded=false,onExit
   },[])
   const steps=legs.flatMap((leg,i)=>{
     const rtu=leg.route.id==='jennys-rtu'
+    const home=leg.route.id==='rtu-jennys'
     const isRail=leg.route.mode==='rail'
     const next=legs[i+1]
     const transferTip=next?.route.id==='jennys-rtu' ? [jennyWalk] : next && next.first>15
@@ -29,12 +30,14 @@ export function RideGuide({boardPicker,legs,to,guided=true,expanded=false,onExit
       : []
     const tips=[
       ...approach,...(rtu && !i?[jennyWalk]:[]),leg.board[1],
+      riderNotes(leg.route,leg.board,leg.exit),
+      next?.route.id==='demo-1' && leg.route.id==='sample-tropical'?'At Sta. Lucia, look for a Cubao jeep. Confirm it continues via Marcos Highway.':'',
       ...(leg.route.id==='sample-quiapo' && !leg.board[1].includes('RRCG')?['Look for RRCG or G-Liner with a QUIAPO sign.']:[]),
       rtu?'Ask the driver to point out the alley when you arrive.':isRail?'Check the platform direction toward '+leg.route.alias+'.':'Ask “Dadaan po ba kayo sa '+target+'?”',
       ...(via.length?['Watch for '+via.slice(-2).map(stop=>stop[0]).join(' → ')+' before your stop.']:[])
     ]
     return [
-      {title:(i?'Transfer to ':'Board ')+modes[leg.route.mode]+' at '+leg.board[0],isRail,signboard:rtu?'Black tricycle · JRFMTODA':leg.route.alias,tips,sayLabel:isRail?'Ask a guard inside the station':'Say to the driver',say:rtu?'“Sa eskinita po papuntang RTU Pasig.”':isRail?'“'+target+' po?”':'“Sa '+target+' po. Pababa po doon.”',fare:leg.route.fare_estimate},
+      {title:(i?'Transfer to ':'Board ')+modes[leg.route.mode]+' at '+leg.board[0],isRail,signboard:rtu||home?'Black tricycle · JRFMTODA':leg.route.alias,tips,sayLabel:isRail?'Ask a guard inside the station':'Say to the driver',say:home?'“Sa Jenny’s po, sa may sakayan pa-Taytay.”':rtu?'“Sa eskinita po papuntang RTU Pasig.”':isRail?'“'+target+' po?”':'“Sa '+target+' po. Pababa po doon.”',fare:leg.route.fare_estimate},
       {title:rtu?'Get off at the eskinita and walk to RTU Pasig':'Get off at '+leg.exit[0],isRail,signboard:'',tips:rtu?[leg.exit[1]]:[...leg.exit[1].split(/(?<=\.)\s+(?=For |Follow |Look |Use |Ask |Walk |Take |Turn |Check |Confirm )/),...transferTip],sayLabel:'',say:'',fare:null}
     ]
   })
@@ -53,7 +56,7 @@ export function RideGuide({boardPicker,legs,to,guided=true,expanded=false,onExit
         </ul>
       )}
       {step===0 && boardPicker}
-      {step<steps.length&&current?.signboard&&<p className="guide-fare">Fare: {current.isRail?'Buy a Single Journey Ticket at the booth or tap a Beep card':current.fare?`About ₱${current.fare} · confirm before boarding`:'Ask the driver or dispatcher before boarding'}</p>}{current?.signboard==='BINANGONAN'&&<p className="guide-note">Parklea Binangonan jeeps may be scarce. Ask at the Crossing queue. If none is available, take an Antipolo jeep or minibus to Tikling, then a BINANGONAN / ANGONO jeep.</p>}</div>
+      {step<steps.length&&current?.signboard&&<p className="guide-fare">Fare: {current.signboard.includes('JRFMTODA')?'₱17 student · rider reported':current.isRail?'Buy a Single Journey Ticket at the booth or tap a Beep card':current.fare?`About ₱${current.fare} · confirm before boarding`:'Ask the driver or dispatcher before boarding'}</p>}{current?.signboard==='BINANGONAN' && current.title.includes('Parklea') &&<p className="guide-note">Parklea Binangonan jeeps may be scarce. Ask at the Crossing queue. If none is available, take an Antipolo jeep or minibus to Tikling, then a BINANGONAN / ANGONO jeep.</p>}</div>
     {step>=steps.length?<div className="trip-complete"><p>Be careful and vigilant with your surroundings.</p><button type="button" className="primary" onClick={onExit}>Exit map</button></div>:guided&&steps.length>0&&<div className="guide-actions">{step>0&&<button className="secondary" onClick={()=>advance(step-1)}>Previous</button>}<button className="primary" onClick={()=>advance(step+1)}>{step+1===steps.length?'Finish trip':'Mark done · Next'}</button></div>}
     </>}
     {!guided && boardPicker}

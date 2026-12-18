@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import { ArrowDownUp,ArrowRight,BusFront,Footprints,LocateFixed,MapPin,Maximize2,Route as RouteIcon,Signpost,Clock3 } from 'lucide-react'
 import {rideColor} from '../lib/ride-color'
-import {landmarkAliases,jennyWalk} from '../lib/road-landmarks'
+import {landmarkAliases,jennyWalk,riderNotes} from '../lib/road-landmarks'
 import {tripLines} from '../lib/trip-lines'
 import {RideGuide} from './RideGuide'
 import {useStartingPoint} from './useStartingPoint'
@@ -19,6 +19,7 @@ import { supabase } from '../lib/supabase'
 const LiveMap=dynamic(()=>import("./LiveMap"),{ssr:false})
 const Map = dynamic(()=>import('./CommuteMap'),{ssr:false,loading:()=> <div className="commute-map map-loading">Loading map…</div>})
 function fareLabel(t: ReturnType<typeof findTrips>[number]) {
+  if(t.route.alias==='JRFMTODA')return '₱17 student · rider reported'
   if (t.route.id === 'sample-quiapo' && t.board[0] === 'Taytay Tiangge') {
     const fares: Record<string, number> = {'Cainta Junction / Big R':20,'Lifehomes / Lucky Gold Plaza':25,'Isetann / Quiapo':75}
     if (fares[t.exit[0]]) return peso.format(fares[t.exit[0]]) + ' (rider reported)'
@@ -137,15 +138,17 @@ export default function Planner() {
     const routes=community?demoRoutes:[...new globalThis.Map([...search.nearby,...(search.onward??[])].map(r=>[r.id,r])).values()]
     return connections(routes,search.from.point,search.to.point).filter(t=>{
       if(trips.some(d=>d.route.id===t.inbound.route.id && d.route.stops.indexOf(d.exit)<=d.route.stops.indexOf(t.inbound.exit) && d.last<=t.onward.last+150))return false
+      if(t.inbound.route.id==='sample-tropical' && t.onward.route.id==='demo-1')return true
       if(t.onward.route.mode==='rail')return true
       if(t.inbound.route.id==='parklea-simbahan' && t.onward.route.id==='tikling-binangonan' && t.inbound.exit[0]==='Tikling')return true
       return !trips.some(d=>d.route.id===t.onward.route.id || d.route.id===t.inbound.route.id)
     })
   },[community,search,trips])
-  const railTrip=transfers.find(t=>t.onward.route.mode==='rail')
+  const railTrip=transfers.find(t=>t.inbound.route.id==='sample-tropical' && t.onward.route.mode==='rail') ?? transfers.find(t=>t.onward.route.mode==='rail')
   const manilaTime=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Manila',hour:'2-digit',minute:'2-digit'}).format(new Date())
   const peak=(manilaTime>='05:30'&&manilaTime<'07:00')||(manilaTime>='16:00'&&manilaTime<'20:00')
-  const connection=transfers.find(t=>selected===t.inbound.route.id+'|'+t.onward.route.id) ?? (!selected?(preference==='rail'?railTrip:undefined) ?? (!trips.length || (transfers[0] && transfers[0].inbound.first+450<trips[0].first && transfers[0].minutes<=trips[0].minutes+10)?transfers[0]:undefined):undefined)
+  const rushRail=peak && !trips.length && railTrip?.inbound.route.id==='sample-tropical' && railTrip.minutes<=transfers[0].minutes+10
+  const connection=transfers.find(t=>selected===t.inbound.route.id+'|'+t.onward.route.id) ?? (!selected?(preference==='rail'||rushRail?railTrip:undefined) ?? (!trips.length || (transfers[0] && transfers[0].inbound.first+450<trips[0].first && transfers[0].minutes<=trips[0].minutes+10)?transfers[0]:undefined):undefined)
   const direct=trips.find(t=>t.route.id===selected) ?? trips[0]
   const firstLeg=connection?.inbound??direct
   const boardOptions=useMemo(()=>{
@@ -180,7 +183,7 @@ export default function Planner() {
   const requestedShapes=useRef(new Set<string>())
   useEffect(()=>{
     for(const line of routeLines){
-      if(line.context||line.mode==='rail'||line.mode==='tricycle'||line.points.length<2)continue
+      if(line.estimatedAccess||line.context||line.mode==='rail'||line.mode==='tricycle'||line.points.length<2)continue
       const key=JSON.stringify([line.id,line.points])
       if(roadShapes[key]||requestedShapes.current.has(key))continue
       requestedShapes.current.add(key)
@@ -196,7 +199,10 @@ export default function Planner() {
     const shape=roadShapes[JSON.stringify([line.id,line.points])]
     return {...line,points:shape??line.points,geometrySource:shape?'road' as const:'approximate' as const}
   }),[routeLines,roadShapes])
-  const visibleTransfers = transfers.filter((t,i,all)=>all.findIndex(x=>
+  const rankedTransfers=railTrip?.inbound.route.id==='sample-tropical'
+    ? [...transfers].sort((a,b)=>Number(b.inbound.route.id==='sample-tropical')-Number(a.inbound.route.id==='sample-tropical') || Number(b===connection)-Number(a===connection))
+    : transfers
+  const visibleTransfers = rankedTransfers.filter((t,i,all)=>all.findIndex(x=>
     x.onward.route.id===t.onward.route.id && x.onward.board[0]===t.onward.board[0] &&
     x.inbound.board[0]===t.inbound.board[0] && x.inbound.route.mode===t.inbound.route.mode
   )===i).slice(0,8)
@@ -208,7 +214,7 @@ export default function Planner() {
     })),
     ...visibleTransfers.map(t=>t===connection && transfer?transfer:t).map(({inbound,onward,minutes}) => ({
       id: inbound.route.id + '|' + onward.route.id,
-      label: inbound.route.alias + ' → ' + onward.route.alias,
+      label: (inbound.route.mode==='minibus'?'Minibus · ':'') + inbound.route.alias + ' → ' + (onward.route.mode==='rail'?onward.route.name.split(' ')[0]+' · ':'') + onward.route.alias,
       detail: '~' + minutes + ' min · Transfer at ' + inbound.exit[0]
     }))
   ]
@@ -393,18 +399,18 @@ export default function Planner() {
       <p className="muted">{search.from.name} → {search.to.name}</p>
       {community&&<p className="notice">Needs review · Sample paths, stops and fares are illustrative. Confirm locally before riding.</p>}
       {search.nearby.filter(r=>r.id!=='demo-1' && !trips.some(t=>t.route.id===r.id) && Number.isFinite(corridorDistance(r,search.from.point,search.to.point))).map(r=><p key={r.id} className="notice">{r.name} passes near the destination pin. Boarding and unloading points need confirmation.</p>)}
-      {trips.some(t=>t.route.id==='parklea-binangonan') && <p className="hint">Ask at Parklea or Crossing for a BINANGONAN jeep. If none is loading, take an Antipolo jeep or minibus to Tikling, then a BINANGONAN / ANGONO jeep toward SM Taytay and Manila East Road. This route ends at Binangonan Palengke, not Morong.</p>}
-      {railTrip?.inbound.route.id==="sample-tropical" && <p className="hint">{peak?'Within your reported Ortigas rush-hour window. ':''}The Quiapo bus offers a single ride where available. The Tropical jeep and LRT-2 option reduces time on Ortigas Avenue Extension. Traffic conditions are unmeasured.</p>}
-      {visibleTransfers.map(t=><button className={connection===t?"option chosen":"option"} key={t.inbound.route.id+t.onward.route.id} onClick={()=>{setBoarding(undefined);setSelected(t.inbound.route.id+'|'+t.onward.route.id)}}>{t.onward.route.id==='tikling-binangonan'?'No direct jeep? Via ':'Via '}{t.inbound.exit[0]} · {t.inbound.route.alias} → {t.onward.route.alias}</button>)}
+      {trips.some(t=>t.route.id==='parklea-binangonan' && t.board[0].startsWith('Parklea')) && <p className="hint">Ask at Parklea or Crossing for a BINANGONAN jeep. If none is loading, take an Antipolo jeep or minibus to Tikling, then a BINANGONAN / ANGONO jeep toward SM Taytay and Manila East Road. This route ends at Binangonan Palengke, not Morong.</p>}
+      {railTrip?.inbound.route.id==="sample-tropical" && <p className="hint">{peak?'Rush hour · consider LRT-2 if road traffic is slow. ':''}At Tropical, follow the signs inside Sta. Lucia for Marikina–Pasig station. Check train hours and queues.</p>}
+      {visibleTransfers.map(t=><button className={connection===t?"option chosen":"option"} key={t.inbound.route.id+t.onward.route.id} onClick={()=>{setBoarding(undefined);setSelected(t.inbound.route.id+'|'+t.onward.route.id)}}>{t.onward.route.id==='tikling-binangonan'?'No direct jeep? Via ':'Via '}{t.inbound.exit[0]} · {t.inbound.route.mode==='minibus'?'Minibus · ':''}{t.inbound.route.alias} → {t.onward.route.mode==='rail'?t.onward.route.name.split(' ')[0]+' · ':''}{t.onward.route.alias}</button>)}
       {!trips.length && !transfers.length && <div className="notice"><p>No direct ride in the available data connects these points within 1.2 km of boarding and drop-off.</p><Link href={'/suggest?from='+encodeURIComponent(search.from.name)+'&to='+encodeURIComponent(search.to.name)}>Suggest this trip <ArrowRight size={15}/></Link></div>}
       <div className="comparison">
         {trips.map(item=>item===direct && active?active:item).map(t=><button key={t.route.id} className={(!transfer && (selected ? t.route.id===selected : active?.route.id===t.route.id))?'option chosen':'option'} onClick={()=>{setBoarding(undefined);setSelected(t.route.id)}}><BusFront size={18}/><strong>{modes[t.route.mode]}</strong><span>{t.board[0]} · {t.route.alias}{t.route.mode==='rail' ? ' · Exit at '+t.exit[0] : ''}</span><small><Clock3 size={13}/> ~{t.minutes} min · {fareLabel(t)}</small></button>)}
         <button className={selected==='walk'||(!transfer && !trips.length)?'option chosen':'option'} onClick={()=>setSelected('walk')}><Footprints size={18}/><strong>Walk only</strong><span>{walk>2000?'Long walk · check local crossings':(walk/1000).toFixed(1)+' km direct'}</span><small><Clock3 size={13}/> ~{Math.max(1,Math.ceil(walk/75))} min · ₱0</small></button>
       </div>
       {boardPicker}
-      {transfer ? <ol className="steps"><li>Board {modes[transfer.inbound.route.mode]} · {transfer.inbound.route.alias} at {transfer.inbound.board[0]}.<p>{transfer.inbound.first>80 && <>About {Math.round(transfer.inbound.first)} m straight-line. Check the nearest gate or local tricycle access. </>}{transfer.inbound.board[1]}</p>{transfer.inbound.route.mode!=='rail' && <span className="driver">“Sa {transfer.inbound.exit[0].split(' / ')[0]} po. Pababa po doon.”</span>}{transfer.inbound.route.mode==='rail' && <><br/><span className="driver">Ask a guard inside the station: “{stationName(transfer.inbound.exit[0])} po?”</span></>}</li><li>Get off at {transfer.inbound.exit[0]}. {transfer.onward.first>30 && <>Walk to {transfer.onward.board[0]} (about {Math.round(transfer.onward.first)} m straight-line).</>}<p>{transfer.onward.route.id==='jennys-rtu'?jennyWalk:transfer.inbound.exit[1]}</p></li><li>Take {modes[transfer.onward.route.mode]} · {transfer.onward.route.alias} to {transfer.onward.exit[0]}. <p>{transfer.onward.board[1]}</p> {transfer.onward.route.mode==='rail' && <><span className="driver">Ask a guard inside the station: “{stationName(transfer.onward.exit[0])} po?”</span><br/>{transfer.onward.route.id==='lrt-2-1' && transfer.onward.board[0]==='LRT-2 Marikina–Pasig' && rail.arrivals.length?'Next westbound train at Marikina–Pasig: '+new Date(rail.arrivals[0]*1000).toLocaleTimeString('en-PH',{timeZone:'Asia/Manila'}):'Live train arrival unavailable.'}</>}</li>{transfer.onward.route.id==='jennys-rtu' && <li>{transfer.onward.exit[1]}</li>}{transfer.onward.last>80 && <li>Continue to {search.to.name}.</li>}</ol> : selected==='walk'||!active ? <ol className="steps"><li><strong>Walk to {search.to.name}</strong><p>{search.to.description} Walk estimates use straight-line distance. Follow available sidewalks and crossings.</p></li><li><strong>Arrive at {search.to.name}</strong></li></ol> :
+      {transfer ? <ol className="steps"><li>Board {modes[transfer.inbound.route.mode]} · {transfer.inbound.route.alias} at {transfer.inbound.board[0]}.<p>{transfer.inbound.first>80 && <>About {Math.round(transfer.inbound.first)} m straight-line. Check the nearest gate or local tricycle access. </>}{transfer.inbound.board[1]}</p>{transfer.inbound.route.mode!=='rail' && <span className="driver">“Sa {transfer.inbound.exit[0].split(' / ')[0]} po. Pababa po doon.”</span>}{transfer.inbound.route.mode==='rail' && <><br/><span className="driver">Ask a guard inside the station: “{stationName(transfer.inbound.exit[0])} po?”</span></>}</li><li>Get off at {transfer.inbound.exit[0]}. {transfer.onward.first>30 && <>Walk to {transfer.onward.board[0]} (about {Math.round(transfer.onward.first)} m straight-line).</>}<p>{transfer.onward.route.id==='jennys-rtu'?jennyWalk:transfer.inbound.exit[1]}</p></li><li>Take {modes[transfer.onward.route.mode]} · {transfer.onward.route.alias} to {transfer.onward.exit[0]}. <p>{transfer.onward.board[1]} {riderNotes(transfer.onward.route,transfer.onward.board,transfer.onward.exit)}</p> {transfer.onward.route.mode==='rail' && <><span className="driver">Ask a guard inside the station: “{stationName(transfer.onward.exit[0])} po?”</span><br/>{transfer.onward.route.id==='lrt-2-1' && transfer.onward.board[0]==='LRT-2 Marikina–Pasig' && rail.arrivals.length?'Next westbound train at Marikina–Pasig: '+new Date(rail.arrivals[0]*1000).toLocaleTimeString('en-PH',{timeZone:'Asia/Manila'}):'Live train arrival unavailable.'}</>}</li>{transfer.onward.route.id==='jennys-rtu' && <li>{transfer.onward.exit[1]}</li>}{transfer.onward.last>80 && <li>Continue to {search.to.name}.</li>}</ol> : selected==='walk'||!active ? <ol className="steps"><li><strong>Walk to {search.to.name}</strong><p>{search.to.description} Walk estimates use straight-line distance. Follow available sidewalks and crossings.</p></li><li><strong>Arrive at {search.to.name}</strong></li></ol> :
         <ol className="steps">
-          <li><strong>{active.first>80?'Head to':'Board at'} {active.board[0]} · {active.route.alias}</strong><p>{active.first>80 && <>About {Math.round(active.first)} m straight-line. Check access from your gate. </>}{active.route.id==='jennys-rtu' && <>{jennyWalk} </>}{active.board[1]}</p></li>
+          <li><strong>{active.first>80?'Head to':'Board at'} {active.board[0]} · {active.route.alias}</strong><p>{active.first>80 && <>About {Math.round(active.first)} m straight-line. Check access from your gate. </>}{active.route.id==='jennys-rtu' && <>{jennyWalk} </>}{active.board[1]} {riderNotes(active.route,active.board,active.exit)}</p></li>
           <li><strong>Ride {modes[active.route.mode].toLowerCase()} to {active.exit[0]}</strong><p>{active.exit[1]!==active.board[1] && active.exit[1]}</p><span className="driver">{active.route.mode==='rail'?`Ask a guard inside the station: “${stationName(active.exit[0])} po?”`:`Say: “${active.exit[0]} po. Pababa po doon.”`}</span></li>
           {active.last>80 && <li><strong>Continue to {search.to.name}</strong><p>{search.to.description!==active.exit[1] && search.to.description} About {Math.round(active.last)} m straight-line.</p></li>}
           <li><strong>Arrive at {search.to.name}</strong></li>
