@@ -1,33 +1,76 @@
 'use client'
-import {useState} from 'react'
-import type {findTrips} from '../lib/planner'
+import {useEffect,useState} from 'react'
+import {modes,type findTrips} from '../lib/planner'
+import {stationName} from '../lib/rail'
 type Ride=ReturnType<typeof findTrips>[number]
-export function RideGuide({legs,to,guided=true,expanded=false}:{guided?:boolean;expanded?:boolean;legs:Ride[];to:string}){
+export function RideGuide({legs,to,guided=true,expanded=false,onExit}:{guided?:boolean;expanded?:boolean;legs:Ride[];to:string;onExit?:()=>void}){
   const [step,setStep]=useState(0)
-  const steps=legs.flatMap((leg,i)=>[
-    {title:(i?'Transfer at ':'Board at ')+leg.board[0],signboard:leg.route.alias,tips:[leg.board[1],...(leg.route.mode==='rail'?['Check the platform direction toward '+leg.route.alias+'.']:['Ask “Dadaan po ba sa '+leg.exit[0]+'?”'])],say:'“Sa '+leg.exit[0]+' po. Pababa po doon.”',fare:leg.route.fare_estimate},
-    {title:'Get off at '+leg.exit[0],signboard:'',tips:leg.exit[1].split(/(?<=\.)\s+/),say:'',fare:null}
-  ])
-  if(!legs.length || legs[legs.length-1].last>80)steps.push({title:'Continue to '+to,signboard:'',tips:['Use posted crossings and pedestrian entrances.'],say:'',fare:null})
+  function advance(index:number) {
+    setStep(index)
+    const sheet=document.querySelector('.trip-screen[open] .trip-sheet')
+    if(sheet) sheet.scrollTop=0
+  }
+  const steps=legs.flatMap((leg,i)=>{
+    const isRail=leg.route.mode==='rail'
+    const next=legs[i+1]
+    const transferTip=next && next.first>15
+      ? ['Walk to '+next.board[0]+' (about '+Math.round(next.first)+' m straight-line). Use marked crossings.']
+      : []
+    const target=isRail?stationName(leg.exit[0]):leg.exit[0]
+    return [
+      {title:(i?'Transfer to ':'Board ')+modes[leg.route.mode]+' at '+leg.board[0],isRail,signboard:leg.route.alias,tips:[leg.board[1],...(isRail?['Check the platform direction toward '+leg.route.alias+'.','Ask a guard inside the station: “'+target+' po?”']:['Ask “Dadaan po ba sa '+leg.exit[0]+'?”'])],sayLabel:isRail?'Ask a guard inside the station':'Say to the driver',say:isRail?'“'+target+' po?”':'“Sa '+leg.exit[0]+' po. Pababa po doon.”',fare:leg.route.fare_estimate},
+      {title:'Get off at '+leg.exit[0],isRail,signboard:'',tips:[...leg.exit[1].split(/(?<=\.)\s+(?=For |Follow |Look |Use |Ask |Walk |Take |Turn |Check |Confirm )/),...transferTip],sayLabel:'',say:'',fare:null}
+    ]
+  })
+  if(!legs.length || legs[legs.length-1].last>80)steps.push({title:'Continue to '+to,isRail:false,signboard:'',tips:['Use posted crossings and pedestrian entrances.'],sayLabel:'',say:'',fare:null})
   const current=steps[Math.min(step,steps.length-1)]
   const progress=steps.length?Math.round(step/steps.length*100):0
   return <div className="route-guide">
+    {guided && <>
     <div className="guide-progress" role="progressbar" aria-label="Trip checkpoints completed" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={step}><span style={{width:progress+'%'}}/></div>
     <div className="guide-checkpoints" aria-label="Trip checkpoints">{steps.map((item,i)=><span key={i} className={i<step?'done':i===step?'current':''} title={item.title}>{i<step?'✓':i+1}</span>)}</div>
-    <div className="next-ride-card" aria-live="polite"><span className="next-ride-count">{step>=steps.length?'Trip complete':'Checkpoint '+(step+1)+' of '+steps.length}</span><strong>{step>=steps.length?'Nakarating ka na':current?.title??'Choose a route'}</strong>{step<steps.length&&current?.signboard&&<div className="next-ride-sign"><span>Look for this karatula</span><b>{current.signboard}</b></div>}{step<steps.length&&current?.say&&<p className="guide-say"><small>Say to the driver</small><strong>{current.say}</strong></p>}{step<steps.length&&current?.signboard&&<p className="guide-fare">Fare: {current.fare?`About ₱${current.fare} · confirm before boarding`:'Ask the driver or dispatcher before boarding'}</p>}{current?.signboard==='BINANGONAN'&&<p className="guide-note">Parklea Binangonan jeeps may be scarce. Ask at the Crossing queue. If none is available, take an Antipolo jeep or minibus to Tikling, then a BINANGONAN / ANGONO jeep.</p>}</div>
-    {guided&&steps.length>0&&<div className="guide-actions">{step>0&&<button className="secondary" onClick={()=>setStep(step-1)}>Previous</button>}{step<steps.length&&<button className="primary" onClick={()=>setStep(step+1)}>{step+1===steps.length?'Finish trip':'Mark done · Next'}</button>}</div>}
-    {expanded&&<ol className="ride-guide">{steps.map(({title,tips},i)=><li key={i} className={i<step?'done':i===step?'current':''}><strong>{i+1}. {title}</strong><ul>{tips.filter(Boolean).map(tip=><li key={tip}>{tip}</li>)}</ul></li>)}</ol>}
+    <div className="next-ride-card" aria-live="polite"><span className="next-ride-count">{step>=steps.length?'Trip complete':'Checkpoint '+(step+1)+' of '+steps.length}</span><strong>{step>=steps.length?'Nakarating ka na':current?.title??'Choose a route'}</strong>{step<steps.length&&current?.signboard&&<div className="next-ride-sign"><span>{current.isRail?'Platform bound for':'Look for this karatula'}</span><b>{current.signboard}</b></div>}
+      {step < steps.length && (
+        <ul className="checkpoint-tips">
+          {current.tips.filter(Boolean).map(tip => <li key={tip}>{tip}</li>)}
+        </ul>
+      )}
+      {step<steps.length&&current?.say&&<p className="guide-say"><small>{current.sayLabel}</small><strong>{current.say}</strong></p>}{step<steps.length&&current?.signboard&&<p className="guide-fare">Fare: {current.isRail?'Buy a Single Journey Ticket at the booth or tap a Beep card':current.fare?`About ₱${current.fare} · confirm before boarding`:'Ask the driver or dispatcher before boarding'}</p>}{current?.signboard==='BINANGONAN'&&<p className="guide-note">Parklea Binangonan jeeps may be scarce. Ask at the Crossing queue. If none is available, take an Antipolo jeep or minibus to Tikling, then a BINANGONAN / ANGONO jeep.</p>}</div>
+    {step>=steps.length?<div className="trip-complete"><p>Be careful and vigilant with your surroundings.</p><button type="button" className="primary" onClick={onExit}>Exit map</button></div>:guided&&steps.length>0&&<div className="guide-actions">{step>0&&<button className="secondary" onClick={()=>advance(step-1)}>Previous</button>}<button className="primary" onClick={()=>advance(step+1)}>{step+1===steps.length?'Finish trip':'Mark done · Next'}</button></div>}
+    </>}
+    {(expanded || !guided) && <ol className="ride-guide">{steps.map(({title,tips,signboard,isRail,say},i)=><li key={i} className={guided ? (i<step?'done':i===step?'current':'') : ''}><strong>{i+1}. {title}</strong>
+      {signboard && <div className="next-ride-sign"><span>{isRail ? 'Platform bound for' : 'Look for this karatula'}</span><b>{signboard}</b></div>}
+      {say && <p>{isRail ? "Ask a guard " : "Tell the driver "}{say}</p>}
+      <ul>{tips.filter(Boolean).map(tip=><li key={tip}>{tip}</li>)}</ul></li>)}</ol>}
   </div>
-}export function RoadTraffic(){
-  const [text,setText]=useState('')
-  async function load(){
-    setText('Checking road segments…')
-    try{
-      const response=await fetch('/api/traffic')
-      if(!response.ok)throw Error()
-      const data=await response.json()
-      setText(data.readings.length?'TomTom · checked '+new Date(data.checked).toLocaleTimeString('en-PH',{timeZone:'Asia/Manila'})+' Manila time. '+data.readings.map((r:{name:string;current:number;free:number})=>r.name+' vicinity: '+r.current+' km/h (free flow '+r.free+' km/h)').join(' · '):'Live segment speeds are unavailable.')
-    }catch{setText('Could not retrieve traffic. Try again later.')}
-  }
-  return <details onToggle={e=>{if(e.currentTarget.open&&!text)void load()}}><summary>Traffic near EDSA, Ortigas and Marcos Highway</summary><p role="status">{text}</p><a href="https://www.waze.com/live-map?latlng=14.59%2C121.07" target="_blank" rel="noreferrer">Open traffic map ↗</a></details>
+}
+type TrafficReading={id:string;name:string;current:number;free:number;confidence:number|null;closed:boolean}
+type TrafficResult={status:'current'|'unavailable'|'not_configured';readings:TrafficReading[];checked?:number}
+function flowLabel(reading:TrafficReading){
+  if(reading.closed)return 'Reported closed'
+  if(reading.confidence!==null && reading.confidence<0.5)return 'Limited data'
+  const ratio=reading.current/reading.free
+  return ratio<0.4?'Heavy slowdown':ratio<0.7?'Slow':'Moving'
+}
+export function RoadTraffic(){
+  const [data,setData]=useState<TrafficResult>()
+  useEffect(()=>{
+    let active=true
+    async function refresh(){
+      try{
+        const response=await fetch('/api/traffic')
+        if(!response.ok)throw Error()
+        const result:TrafficResult=await response.json()
+        if(active)setData(result)
+      }catch{if(active)setData({status:'unavailable',readings:[]})}
+    }
+    void refresh()
+    const timer=window.setInterval(refresh,600000)
+    return ()=>{active=false;window.clearInterval(timer)}
+  },[])
+  const status=data?.status==='current'?'TomTom road check':data?.status==='not_configured'?'Live traffic not connected':'Traffic unavailable'
+  return <details className="road-traffic"><summary>Ortigas / Crossing traffic <span>{status}</span></summary>
+    {data?.status==='current'?<><p>Nearby road speeds, not jeep arrival times. Slowdown labels compare current speed with clear-road speed.</p><ul>{data.readings.map(reading=><li key={reading.id}><strong>{reading.name}</strong><span>{flowLabel(reading)}</span><small>{reading.current} km/h now · {reading.free} km/h clear road</small></li>)}</ul><p>TomTom · checked {new Date(data.checked!).toLocaleTimeString('en-PH',{timeZone:'Asia/Manila'})} Manila time · refreshes about every 10 minutes</p></>:<p>{data?.status==='not_configured'?'Add a TomTom Traffic API key to show road speeds here.':'Could not retrieve road speeds. Check the live map for current conditions.'}</p>}
+    <a href="https://www.waze.com/live-map?latlng=14.59%2C121.07" target="_blank" rel="noreferrer">Check Waze live map ↗</a>
+  </details>
 }

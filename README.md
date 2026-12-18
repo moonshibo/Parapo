@@ -2,6 +2,8 @@
 
 A Filipino commuter MVP for landmark-based, single-ride trips. Next.js 14 App Router, React, TypeScript, Tailwind, Supabase Cloud (Postgres/PostGIS, Auth and Storage), MapLibre GL JS with OpenStreetMap tiles (Leaflet fallback), and next-pwa.
 
+For rail arrival and Ortigas/Crossing traffic availability, data sources, limits and setup, see the [live data assessment](./docs/live-data-assessment.md).
+
 ## New: Parklea to Binangonan
 
 The community sample now includes a **BINANGONAN jeep from Parklea / Shaw Crossing** along Ortigas Avenue to Tikling, then Manila East Road past SM City Taytay, Angono, Bilibiran, Balaw-Balaw, Pantok, URS Binangonan, and Binangonan Palengke. It does not continue to Morong. Shared Ortigas stops connect this route with the Antipolo and other Taytay corridors in trip searches.
@@ -64,6 +66,7 @@ The MVP supports jeepney, tricycle, bus, UV, rail, walking and sample transfer s
 
 ## Community route leads for field review
 
+- **SM East Ortigas and Cubao boarding**. SM City East Ortigas is on Ortigas Avenue Extension. The Cubao terminal at the mall is for riders starting near the mall. Westbound Cubao riders at Countryside or De Castro can board the Cubao service along the corridor; Lifehomes riders can use the Lifehomes Cubao queue. From Taytay toward SM East, check CROSSING / SHAW jeep or minibus and QUIAPO RRCG / G-Liner service. Pins, permitted stops, and service frequency need field confirmation. [SM Prime location](https://www.smprime.com/wp-content/uploads/2021/05/SM-Prime-Holdings-Inc._SEC-Form-17-A-2020.pdf) · [OpenStreetMap community route](https://wiki.openstreetmap.org/wiki/Metro_Manila/Jeepney_and_UV_Express_routes)
 - **Tikling to Sierra Valley**. Riders suggest a westbound I.P.I. or Crossing jeep, or a Quiapo or Greenhills bus along Ortigas Avenue Extension. Verify the unloading point and pedestrian entrance. [Rider discussion](https://www.reddit.com/r/HowToGetTherePH/comments/1x7hocw/)
 - **Tikling to Robinsons Cyberscape Gamma**. A rider suggests a Crossing or Megamall service via Meralco Avenue, alighting near Onyx and walking. Verify the signboard and which services actually use Onyx. [Rider discussion](https://www.reddit.com/r/HowToGetTherePH/comments/1xesb65/)
 - **BGC to SM Taytay via Tikling**. A rider describes a Metrolink bus toward Robinsons Antipolo from C5 near Hotel 101 Fort. Verify the loading side and the onward service from Tikling to SM Taytay. [Rider discussion](https://www.reddit.com/r/HowToGetTherePH/comments/1xcd9jl/)
@@ -74,6 +77,8 @@ The MVP supports jeepney, tricycle, bus, UV, rail, walking and sample transfer s
 The sample planner works without credentials. To enable Supabase on this PC, apply the two SQL migrations in order in the intended project, copy .env.example to .env.local, enter the public URL and publishable key, and restart Next.js. The map badge switches to Verified routes. A fresh database needs a reviewed route with ordered stops before a live search can match it. Sample geometry is approximate.
 
 Place search combines known landmarks with Photon / OpenStreetMap results in the greater Manila area. Select the intended result or pin a location. A nearby route line can suggest a corridor. The step-by-step itinerary requires ordered boarding and drop-off stops.
+
+Selected jeep, bus, and UV lines request road-following geometry through the server. The response is cached for one day and follows the route's existing ordered waypoints; it does not verify that a vehicle actually uses every road. If routing is unavailable or a waypoint is too far from a road, the line stays dashed and marked approximate. Configure `OSRM_ROUTE_URL` with a hosted or self-hosted OSRM Route endpoint for production. The public FOSSGIS endpoint is a development fallback with a [restricted use policy](https://routing.openstreetmap.de/about.html). Tricycle and TODA coverage needs separate verified terminal, service-area, and path data and is not included in this change.
 
 Optional rail integration accepts an operator-authorized combined GTFS-Realtime feed at RAIL_GTFS_RT_URL. Use a rail-only feed. Set RAIL_MARIKINA_STOP_ID, RAIL_WESTBOUND_ROUTE_ID and RAIL_WESTBOUND_DIRECTION_ID from that feed's matching static GTFS. The station card shows predictions for that platform and direction. Vehicle coordinates appear as purple dots on the MapLibre map. The endpoint caches upstream requests for 20 seconds and drops observations older than two minutes. Without a feed, the transfer itinerary works and the train arrival displays as unavailable.
 

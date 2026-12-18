@@ -8,6 +8,7 @@ import type {Point,Route} from '../lib/planner'
 
 export const layerNames=['MRT-3','LRT-1','LRT-2','Terminals'] as const
 const colors=['#aa6513','#20733a','#6554ac']
+const rideColor=(mode:Route['mode'])=>mode==='rail'?'#6554ac':mode==='bus'?'#a9622a':mode==='uv'?'#87622c':'#256b55'
 const terminals:[string,Point][]=[
   ['Palmera 1 FX · approximate',[121.132,14.576]],
   ...westTerminals.map(([name,,point]):[string,Point]=>[name,point]),
@@ -33,14 +34,18 @@ export default function LiveMap({routes,origin,destination,position,layers,dark,
   useEffect(()=>{
     const view=map.current!
     const group=L.featureGroup().addTo(view)
+    const motion=!host.current?.closest('.still-map') && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    let delay=0
     for(const route of routes){
       const path=route.points.map(latLng)
-      L.polyline(path,{color:route.context?'#717e84':'#174e91',weight:route.context?2:7}).addTo(group)
+      L.polyline(path,{color:route.context?'#79858a':'#c4ceca',weight:route.context?2:7,opacity:route.context?.7:1,interactive:false}).addTo(group)
       if(!route.context){
-        const stroke=L.polyline(path,{color:'#73caff',weight:3,interactive:false}).addTo(group).getElement() as SVGPathElement|undefined
-        if(stroke && !host.current?.closest('.still-map') && !matchMedia('(prefers-reduced-motion: reduce)').matches){
+        const stroke=L.polyline(path,{color:rideColor(route.mode),weight:5,lineCap:'round',lineJoin:'round',dashArray:route.geometrySource==='approximate'?'5 7':undefined,interactive:false}).addTo(group).getElement() as SVGPathElement|undefined
+        if(stroke && motion && route.geometrySource!=='approximate'){
           const length=stroke.getTotalLength()
-          stroke.animate([{strokeDasharray:length+' '+length,strokeDashoffset:length},{strokeDasharray:length+' '+length,strokeDashoffset:0}],{duration:650,easing:'ease-out'})
+          const duration=Math.max(500,Math.min(1500,length*2))
+          stroke.animate([{strokeDasharray:length+' '+length,strokeDashoffset:length},{strokeDasharray:length+' '+length,strokeDashoffset:0}],{duration,delay,easing:'ease-in-out',fill:'both'})
+          delay+=duration+120
         }
       }
     }

@@ -1,13 +1,21 @@
-import {eastRoutes,westTerminals} from './east-routes'
+import {eastRoutes,ortigasWestboundStops,westTerminals} from './east-routes'
 import sample from './demo.json'
 import {railRoutes} from './rail'
 
 export type Point = [number, number]
 export type Stop = [string, string, Point]
 export type Mode = 'jeep' | 'tricycle' | 'bus' | 'rail' | 'uv'
-export type Route = {context?:boolean;id:string;name:string;alias:string;mode:Mode;fare_estimate:number|null;points:Point[];stops:Stop[]}
+export type Route = {context?:boolean;geometrySource?:'road'|'approximate';id:string;name:string;alias:string;mode:Mode;fare_estimate:number|null;points:Point[];stops:Stop[]}
 export type Place = {name:string;description:string;point:Point}
-export const demoRoutes = [...(sample as Route[]).filter(route=>route.id!=='lrt2-west' && route.id!=='bgc-tikling'),...eastRoutes,...railRoutes]
+const sampleRoutes=(sample as Route[]).filter(route=>route.id!=='lrt2-west' && route.id!=='bgc-tikling').map(route=>{
+  if(!['sample-crossing','sample-quiapo'].includes(route.id))return route
+  const junctionIndex=route.stops.findIndex(stop=>stop[0]==='Cainta Junction / Big R')
+  const stops=[...route.stops.slice(0,junctionIndex+1),...ortigasWestboundStops,...route.stops.slice(junctionIndex+1)]
+  const nextPoint=route.points.findIndex(point=>point[0]===121.098 && point[1]===14.588)
+  const points=nextPoint<0?route.points:[...route.points.slice(0,nextPoint),...ortigasWestboundStops.map(stop=>stop[2]),...route.points.slice(nextPoint)]
+  return {...route,stops,points}
+})
+export const demoRoutes = [...sampleRoutes,...eastRoutes,...railRoutes]
 export const demoPlaces: Place[] = [...new Map([...demoRoutes].reverse().flatMap(r => r.stops.map(([name, description, point]) => [name, {name,description,point}] as const))).values()]
 demoPlaces.push(...westTerminals.filter(s=>!demoPlaces.some(p=>p.name===s[0])).map(([name,description,point])=>({name,description,point})))
 demoPlaces.push({name:'Robinsons Cybergate Complex, Pioneer, Mandaluyong',description:'Complex near MRT-3 Boni. Confirm your tower and entrance.',point:[121.04851,14.57064]}, {name:'Robinsons Cyberscape Gamma',description:'Walk from the Onyx area.',point:[121.0608,14.5897]}, {name:'Estancia',description:'Capitol Commons',point:[121.063,14.575]})
@@ -43,7 +51,7 @@ function along(path:Point[], point:Point) {
   return {nearest,position}
 }
 export function findTrips(routes:Route[], origin:Point, destination:Point) {
-  return routes.flatMap(route => {
+  const candidates = routes.flatMap(route => {
     if(route.mode!=='rail' && along(route.points,origin).nearest>1200) return []
     const exactStation = route.mode==='rail' && route.stops.find(stop=>meters(origin,stop[2])<=80)
     let best: {route:Route;board:Stop;exit:Stop;first:number;last:number;ride:number;minutes:number} | undefined
@@ -59,6 +67,18 @@ export function findTrips(routes:Route[], origin:Point, destination:Point) {
     }
     return best ? [best] : []
   }).sort((a,b)=>a.minutes-b.minutes)
+
+  // Both Cubao services share the same corridor from Lifehomes onward.
+  // Prefer the closer queue when both can reach the same exit.
+  const cubao = candidates.filter(({route}) =>
+    route.id === 'lifehomes-cubao' || route.id === 'sm-east-cubao')
+  return candidates.filter(trip => {
+    if (!cubao.includes(trip)) return true
+    return !cubao.some(other =>
+      other.exit[0] === trip.exit[0] &&
+      (other.first < trip.first ||
+        (other.first === trip.first && other.route.id === 'lifehomes-cubao' && other !== trip)))
+  })
 }
 
 export function sampleNearby(origin:Point) {

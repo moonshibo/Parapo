@@ -37,6 +37,8 @@ const lines: Record<string, Station[]> = {
   ],
 }
 
+export const stationName = (stop: string) => stop.replace(/^(?:LRT-[12]|MRT-3)\s+/, '')
+
 export const railRoutes: Route[] = Object.entries(lines).flatMap(([line, stations]) => {
   const stops = stations.map(([name,lng,lat]): Stop => [line+' '+name, 'Use the station entrance and designated pedestrian crossings.', [lng,lat] satisfies Point])
   return [stops,[...stops].reverse()].map((ordered,index) => {

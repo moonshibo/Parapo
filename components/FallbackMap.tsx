@@ -3,7 +3,7 @@ import { useEffect,useRef } from 'react'
 import L from 'leaflet'
 import type { Point, Route } from '../lib/planner'
 
-const colors = ['#3265cf','#138474','#93652b']
+const rideColor=(mode:Route['mode'])=>mode==='rail'?'#6554ac':mode==='bus'?'#a9622a':mode==='uv'?'#87622c':'#256b55'
 const latLng = ([lng,lat]:Point):L.LatLngTuple => [lat,lng]
 
 export default function CommuteMap({position,origin,destination,routes,onPin}:{position?:Point;origin?:Point;destination?:Point;routes:Route[];onPin:(point:Point)=>void}) {
@@ -11,6 +11,7 @@ export default function CommuteMap({position,origin,destination,routes,onPin}:{p
   const map = useRef<L.Map>()
   const overlay = useRef<L.FeatureGroup>()
   const pin = useRef(onPin)
+  const lastRide=useRef('')
   useEffect(()=>{pin.current=onPin},[onPin])
 
   useEffect(()=>{
@@ -30,14 +31,23 @@ export default function CommuteMap({position,origin,destination,routes,onPin}:{p
     if(!map.current || !overlay.current) return
     const group=overlay.current
     group.clearLayers()
-    routes.forEach((route,i)=>{
-      const color=colors[i%colors.length]
-      if(!route.context) L.polyline(route.points.map(latLng),{color:'#fff',weight:9}).addTo(group)
+    const signature=JSON.stringify(routes.filter(route=>!route.context).map(route=>[route.id,route.points]))
+    const motion=signature!==lastRide.current&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+    let delay=0
+    routes.forEach(route=>{
+      const color=rideColor(route.mode)
+      if(!route.context) L.polyline(route.points.map(latLng),{color:'#c4ceca',weight:7,interactive:false}).addTo(group)
       const label=document.createElement('span')
       label.textContent=route.name
-      L.polyline(route.points.map(latLng),{color:route.context?'#75808a':color,weight:route.context?2:5}).bindTooltip(label).addTo(group)
+      const stroke=L.polyline(route.points.map(latLng),{color:route.context?'#75808a':color,weight:route.context?2:5,lineCap:'round',dashArray:route.geometrySource==='approximate'?'5 7':undefined}).bindTooltip(label).addTo(group).getElement() as SVGPathElement|undefined
+      if(!route.context&&stroke&&motion&&route.geometrySource!=='approximate'){
+        const length=stroke.getTotalLength(),duration=Math.max(500,Math.min(1500,length*2))
+        stroke.animate([{strokeDasharray:length+' '+length,strokeDashoffset:length},{strokeDasharray:length+' '+length,strokeDashoffset:0}],{duration,delay,easing:'ease-in-out',fill:'both'})
+        delay+=duration+120
+      }
       route.stops.forEach(([, , point])=>L.circleMarker(latLng(point),{radius:4,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).addTo(group))
     })
+    lastRide.current=signature
     if(origin) L.circleMarker(latLng(origin),{radius:9,weight:3,color:'white',fillColor:'#226448',fillOpacity:1}).bindTooltip('Starting point').addTo(group)
     if(destination) L.circleMarker(latLng(destination),{radius:9,weight:3,color:'white',fillColor:'#ba552b',fillOpacity:1}).bindTooltip('Destination').addTo(group)
     if(position)L.circleMarker(latLng(position),{radius:8,color:'white',fillColor:'#1478ed',fillOpacity:1}).bindTooltip('Your location').addTo(group)

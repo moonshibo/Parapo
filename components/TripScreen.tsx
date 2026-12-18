@@ -4,7 +4,7 @@ import {useTheme} from './Theme'
 import {RoadTraffic} from './RideGuide'
 import type {Point} from '../lib/planner'
 
-export default function TripScreen({renderMap,summary,searchForm,guide}:{guide:(guided:boolean,expanded:boolean)=>ReactNode;searchForm:ReactNode;renderMap:(position:Point|undefined,layers:string[],dark:boolean,accuracy?:number)=>ReactNode;summary:string}){
+export default function TripScreen({renderMap,summary,searchForm,guide,choices}:{choices:ReactNode;guide:(guided:boolean,expanded:boolean,onExit:()=>void)=>ReactNode;searchForm:ReactNode;renderMap:(position:Point|undefined,layers:string[],dark:boolean,accuracy?:number)=>ReactNode;summary:string}){
   const dialog=useRef<HTMLDialogElement>(null)
   const [layers,setLayers]=useState<string[]>([])
   const {dark,setDark}=useTheme()
@@ -46,12 +46,13 @@ export default function TripScreen({renderMap,summary,searchForm,guide}:{guide:(
       <details className="map-search" key={summary?'selected':'empty'} open={!summary}><summary>{summary?'Change route':'Choose your route'}</summary>{searchForm}</details>
       <details className="map-tools"><summary>Map options</summary><div><fieldset>{[["Dark map",dark,setDark],["One step at a time",guided,setGuided],["Larger instructions",large,setLarge],["Reduce motion",still,setStill]].map(([label,value,set])=><label key={String(label)}><input type="checkbox" checked={Boolean(value)} onChange={e=>(set as (v:boolean)=>void)(e.target.checked)}/>{String(label)}</label>)}</fieldset><div className="map-layer-buttons">{["MRT-3","LRT-1","LRT-2","Terminals"].map(name=><button key={name} className="secondary" aria-pressed={layers.includes(name)} onClick={()=>setLayers(current=>current.includes(name)?current.filter(x=>x!==name):[...current,name])}>{name}</button>)}</div></div></details>
       {renderMap(position,layers,dark,accuracy)}
-      <section className="trip-sheet" aria-label="Trip steps">
-        <div className="trip-sheet-top"><button className="sheet-handle" type="button" aria-expanded={expanded} aria-label={expanded?'Show less trip detail':'Show all trip steps'} onClick={()=>setExpanded(value=>!value)}><small>{expanded?'Show less detail':'Show all steps'}</small></button><button aria-pressed={tracking} className="secondary tracking-toggle" onClick={()=>{setPosition(undefined);setMessage(tracking?'':'Locating…');setTracking(!tracking)}}>{tracking?'Stop tracking':'My location'}</button></div>
+      <section key={summary} className="trip-sheet" aria-label="Trip steps">
+        <div className="trip-sheet-top"><button className="sheet-handle" type="button" aria-expanded={expanded} aria-label={expanded?'Show less trip detail':'Show all trip steps'} onClick={()=>setExpanded(value=>!value)}><span aria-hidden="true"/><small>{expanded?'Collapse':guided?'All steps':'Expand'}</small></button><button aria-pressed={tracking} className="secondary tracking-toggle" onClick={()=>{setPosition(undefined);setMessage(tracking?'':'Locating…');setTracking(!tracking)}}>{tracking?'Stop tracking':'My location'}</button></div>
+        {choices}
         {expanded&&<p className="trip-summary">{summary || 'Choose a trip in the planner'}</p>}
-        {summary?guide(guided,expanded):<p className="empty-trip">Choose a start and destination above to see your next ride here.</p>}
+        {summary?guide(guided,expanded,()=>dialog.current?.close()):<p className="empty-trip">Choose a start and destination above to see your next ride here.</p>}
         {message&&<p className="tracking-status" role="status">{message}</p>}
-        {expanded&&<RoadTraffic/>}
+        {summary && expanded && <RoadTraffic/>}
       </section></>}
     </dialog></>
 }
