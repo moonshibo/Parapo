@@ -58,7 +58,7 @@ for(const here of [muzon,[121.149,14.537],[121.1416,14.5495]]){
     const link=routes.find(t=>t.inbound.route.id==='sample-tropical' && t.onward.route.id===id)
     assert.ok(link,id)
     assert.match(link.inbound.exit[0],/^Tropical/)
-    assert.ok(link.inbound.first<100)
+    assert.ok(link.inbound.first<120) // rounded historical stop coordinates
   }
 }
 const mid=[121.149,14.537]
@@ -73,3 +73,22 @@ for(const id of ['parklea-binangonan','jennys-gliner']){
   assert.match(home.onward.board[1],/Lifehomes/)
 }
 console.log('Angono, mid-road pins, Cubao alternatives and Jenny’s return passed')
+
+for(const here of [pt('Karangalan'),[121.109,14.5983],[121.104,14.609]]){
+  for(const dest of ['Parola','Taytay Bayan']){
+    const link=c(r,here,pt(dest))[0]
+    assert.ok(link.inbound.first<150)
+    assert.match(link.inbound.exit[0],/^Cainta Junction/)
+    assert.match(link.onward.board[0],/^Puregold Cainta/)
+    assert.equal(link.onward.route.id,'junction-loob')
+    assert.ok(link.onward.last<160)
+    assert.equal(first(here,dest),undefined)
+  }
+  assert.equal(first(here,'Tropical').route.alias,'TROPICAL')
+}
+const shaw=first('Muzon','EDSA Shaw')
+assert.ok(shaw.route.points.length>shaw.route.stops.length)
+assert.ok(shaw.route.points.some(([x,y])=>x===121.064 && y===14.5871))
+assert.ok(!shaw.route.stops.some(s=>s[0].includes('Galleria')))
+console.log('Felix pins, Junction transfer and Meralco turn passed')
+assert.equal(first([121.115,14.589],'Parola').route.id,'junction-loob')

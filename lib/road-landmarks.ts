@@ -45,6 +45,8 @@ export const neighborhoods:Place[]=[
 ].map(([name,lng,lat])=>({name:String(name),point:[Number(lng),Number(lat)] as Point,
   description:'Neighborhood area. Pin your actual gate for a closer match.'}))
 export const landmarkAliases:Record<string,string>={
+  'karangalan':'Karangalan / Felix Avenue','karangalan village':'Karangalan / Felix Avenue',
+  'puregold junction':'Puregold Cainta / Junction','parola':'Parola, Cainta','taytay bayan':'Taytay Bayan / Rizal Avenue',
   'puregold taytay':'Puregold Taytay / R.G. Tanchoco',
   'monteverde royale':'Monteverde Royale, Taytay','montevista':'Montevista Heights, Taytay',
   'golden city':'Golden City, Taytay','don mariano':'Don Mariano Subdivision, Cainta',
@@ -65,6 +67,14 @@ function segment(list:Reference[],road:string,toward:string,reverse=false):Stop[
     name,road+' toward '+toward+'. Confirm the nearest permitted stop with the crew.',[x,y]
   ])
 }
+const felix:Reference[]=[
+  ['Felix Avenue / Cainta',121.111,14.5943],
+  ['Felix Avenue / Vista Verde area',121.106,14.6041],
+  ['Karangalan / Felix Avenue',121.103,14.6117]
+]
+const toMall=segment(felix,'Felix Avenue','Tropical / Sta. Lucia')
+const toJunction=segment(felix,'Felix Avenue','Cainta Junction',true)
+export const junctionWalk='At Junction, use the footbridge toward Puregold Cainta. Walk to the Bonifacio Avenue loading area for Parola or Taytay Bayan (loob). Ask “Via Parola po ba, hindi Tikling?”'
 const north=segment(manilaEast,'Manila East Road','Tikling')
 const south=segment(manilaEast,'Manila East Road','Angono',true)
 const west=segment(ortigas,'Ortigas Avenue Extension','Junction')
@@ -109,6 +119,11 @@ function service(id:string,mode:Route['mode'],alias:string,stops:Stop[]):Route{
   return {id,mode,alias,name:stops[0][0]+' → '+stops[stops.length-1][0],stops,points:stops.map(s=>s[2]),fare_estimate:null}
 }
 export const otherServices=[
+  service('junction-loob','jeep','TAYTAY BAYAN via PAROLA',[
+    ['Puregold Cainta / Junction','Look for Taytay Bayan via Parola on the Bonifacio Avenue side. Confirm the loading point and signboard.',[121.11481,14.58556]],
+    ['Parola, Cainta','Ask for the permitted stop at Parola.',[121.116,14.5781]],
+    ['Taytay Bayan / Rizal Avenue','Confirm the nearest Taytay Bayan stop with the driver.',[121.131,14.5692]]
+  ]),
   service('rtu-jennys','tricycle','JRFMTODA',[
     [rtuLink.stops[1][0],'Walk back through the eskinita. Look for a black JRFMTODA tricycle to Jenny’s. '+student,rtuLink.stops[1][2]],
     [jennys[0],home,access[2]]
@@ -127,6 +142,9 @@ export const otherServices=[
   ])
 ]
 export function riderNotes(route:Route,board:Stop,exit:Stop){
+  const passes=(name:string)=>route.stops.slice(route.stops.indexOf(board),route.stops.indexOf(exit)).some(s=>s[0].startsWith(name))
+  if(route.trace && passes('Cainta Junction') && passes('Felix Avenue') && ['demo-1','sample-tropical'].includes(route.id))return 'At Junction, stay aboard for Felix Avenue toward Sta. Lucia.'
+  if(['sample-crossing','crossing-minibus'].includes(route.id) && passes('Meralco /'))return 'Via Ortigas Avenue, then Meralco Avenue toward Shaw. Confirm the unloading point before boarding.'
   if(route.id==='parklea-binangonan' && [jennys[0],pasig[4][0]].includes(board[0]) && route.stops.indexOf(exit)>route.stops.findIndex(s=>s[0]==='Tikling'))return fallback
   return ''
 }
@@ -135,15 +153,15 @@ export function withRoadStops(route:Route):Route{
   const last=s[s.length-1]
   let stops:Stop[]
   switch(route.id){
-    case 'sample-tropical':stops=[...towardTaytay,puregold,s[1],market,sm,medical,s[2],...west,last];break
-    case 'sample-crossing':stops=[...towardTaytay,puregold,s[0],market,sm,medical,tikling,...west,...toIPI,...s.slice(-3)];break
+    case 'sample-tropical':stops=[...towardTaytay,puregold,s[1],market,sm,medical,s[2],...west,...toMall,last];break
+    case 'sample-crossing':stops=[...towardTaytay,puregold,s[0],market,sm,medical,tikling,...west,...toIPI,...segment(manila.slice(0,2),"Ortigas Avenue","Meralco Avenue"),...s.slice(-3)];break
     case 'sample-quiapo':stops=[s[0],[mall,'Use the outer exit and ask for the Quiapo-bound bus stop toward Taytay. Confirm with the conductor.',towardTaytay[0][2]],towardTaytay[1],puregold,s[1],market,sm,medical,tikling,...west,...toIPI,...toManila.slice(0,-1),last];break
-    case 'tropical-tiangge':stops=[s[0],...east,...south.slice(0,4),last];break
+    case 'tropical-tiangge':stops=[s[0],...toJunction,...east,...south.slice(0,4),last];break
     case 'demo-1':
-      stops=[...north.slice(0,3),s[0],medical,tikling,...west,tropical,...segment(aurora,'Aurora Boulevard','Cubao'),last]
+      stops=[...north.slice(0,3),s[0],medical,tikling,...west,...toMall,tropical,...segment(aurora,'Aurora Boulevard','Cubao'),last]
       return {...route,name:'Cubao via Tikling, Felix Avenue and Marcos Highway',fare_estimate:null,
         stops,points:stops.map(stop=>stop[2])}
-    case 'demo-2':stops=[s[0],...segment(aurora,'Aurora Boulevard','Marcos Highway',true),['Tropical / Sta. Lucia','Ask for a Taytay Highway jeep via Tikling.',tropical[2]],...east,...south.slice(0,3)];break
+    case 'demo-2':stops=[s[0],...segment(aurora,'Aurora Boulevard','Marcos Highway',true),['Tropical / Sta. Lucia','Ask for a Taytay Highway jeep via Tikling.',tropical[2]],...toJunction,...east,...south.slice(0,3)];break
     case 'sierra-junction':stops=[tikling,...west];break
     case 'tikling-sm':stops=south.slice(0,3);break
     case 'parklea-binangonan':case 'parklea-tanay':case 'parklea-simbahan':

@@ -1,6 +1,6 @@
 'use client'
 import {useEffect,useState} from 'react'
-import {jennyWalk,riderNotes} from '../lib/road-landmarks'
+import {jennyWalk,junctionWalk,riderNotes} from '../lib/road-landmarks'
 import {modes,type findTrips} from '../lib/planner'
 import {stationName} from '../lib/rail'
 type Ride=ReturnType<typeof findTrips>[number]
@@ -20,7 +20,7 @@ export function RideGuide({boardPicker,legs,to,guided=true,expanded=false,onExit
     const home=leg.route.id==='rtu-jennys'
     const isRail=leg.route.mode==='rail'
     const next=legs[i+1]
-    const transferTip=next?.route.id==='jennys-rtu' ? [jennyWalk] : next && next.first>15
+    const transferTip=next?.route.id==='junction-loob' ? [junctionWalk] : next?.route.id==='jennys-rtu' ? [jennyWalk] : next && next.first>15
       ? ['Walk to '+next.board[0]+' (about '+Math.round(next.first)+' m straight-line). Use marked crossings.']
       : []
     const via=leg.route.stops.slice(leg.route.stops.indexOf(leg.board)+1,leg.route.stops.indexOf(leg.exit))

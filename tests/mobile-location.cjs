@@ -88,6 +88,8 @@ async function run() {
     await button('Edit trip').click()
     for(const [start,end,expected] of [
       ['SM Angono','Crossing',/outer mall exit/],
+      ['Karangalan','Parola',/toward Cainta Junction/],
+      ['Karangalan','Taytay Bayan',/toward Cainta Junction/],
       ['Muzon','Cubao',/TROPICAL/],
       ['Jenny’s','Marikina Stoplight',/Marikina-bound/],
       ['RTU Pasig','Puregold Taytay',/₱17/]
@@ -97,6 +99,10 @@ async function run() {
       await button('Find ride').click()
       await button('Mark done · Next').waitFor()
       assert.match(await checkpoint.innerText(),expected)
+      if(start==='Karangalan'){
+        await button('Mark done · Next').click()
+        assert.match(await checkpoint.innerText(),/footbridge toward Puregold Cainta/)
+      }
       if(start==='Muzon'){
         const choices=await page.locator('.ride-choices').innerText()
         assert.match(choices,/TROPICAL → Cubao/i)

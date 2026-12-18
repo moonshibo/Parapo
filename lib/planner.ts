@@ -1,3 +1,4 @@
+import {traceRoute} from './corridor-traces'
 import {eastRoutes,westTerminals} from './east-routes'
 import {neighborhoods,otherServices,rtuLink,withRoadStops} from './road-landmarks'
 import sample from './demo.json'
@@ -6,12 +7,12 @@ import {railRoutes} from './rail'
 export type Point = [number, number]
 export type Stop = [string, string, Point]
 export type Mode = 'minibus' | 'jeep' | 'tricycle' | 'bus' | 'rail' | 'uv'
-export type Route = {estimatedAccess?:boolean;context?:boolean;geometrySource?:'road'|'approximate';id:string;name:string;alias:string;mode:Mode;fare_estimate:number|null;points:Point[];stops:Stop[]}
+export type Route = {trace?:boolean;estimatedAccess?:boolean;context?:boolean;geometrySource?:'road'|'approximate';id:string;name:string;alias:string;mode:Mode;fare_estimate:number|null;points:Point[];stops:Stop[]}
 export type Place = {name:string;description:string;point:Point}
 const sampleRoutes=(sample as Route[]).filter(route=>route.id!=='lrt2-west' && route.id!=='bgc-tikling' && route.id!=='sierra-cubao')
 export const demoRoutes = [...sampleRoutes,...eastRoutes,rtuLink,...otherServices].map(withRoadStops).flatMap(r=>
   r.id==='sample-crossing'?[r,{...r,id:'crossing-minibus',mode:'minibus' as const}]:[r]
-).concat(railRoutes)
+).concat(railRoutes).map(traceRoute)
 export const demoPlaces: Place[] = [...new Map([...demoRoutes].reverse().flatMap(r => r.stops.map(([name, description, point]) => [name, {name,description,point}] as const))).values()]
 demoPlaces.push(...neighborhoods,...westTerminals.filter(s=>!demoPlaces.some(p=>p.name===s[0])).map(([name,description,point])=>({name,description,point})))
 demoPlaces.push({name:'Robinsons Cybergate Complex, Pioneer, Mandaluyong',description:'Complex near MRT-3 Boni. Confirm your tower and entrance.',point:[121.04851,14.57064]}, {name:'Robinsons Cyberscape Gamma',description:'Walk from the Onyx area.',point:[121.0608,14.5897]}, {name:'Estancia',description:'Capitol Commons',point:[121.063,14.575]})
@@ -53,26 +54,38 @@ function along(path:Point[], point:Point) {
 // between terminals. Synthetic references exist only for the current query.
 const localServices=new Set(['sample-tropical','sample-crossing','crossing-minibus','parklea-binangonan','tikling-binangonan','demo-1','demo-2','tropical-tiangge','sierra-junction'])
 const corridors=[
+  {road:'Felix Avenue',names:['Cainta Junction','Felix Avenue / Cainta','Felix Avenue / Vista','Karangalan','Tropical']},
+  {road:'Bonifacio Avenue',names:['Puregold Cainta','Parola, Cainta']},
+  {road:'Ortigas Avenue',names:['Lifehomes',"Jenny",'C. Raymundo','Rosario','I.P.I.','The Medical City','Meralco /']},
+  {road:'Meralco Avenue',names:['Meralco /','Onyx','Capitol Commons']},
   {road:'Angono Diversion Road',names:['SM Center Angono','Muzon']},
   {road:'Manila East Road',names:['Muzon','Puregold Taytay','Taytay Tiangge','Bagong Palengke','SM City Taytay','Manila East Medical Center','Tikling']},
   {road:'Ortigas Avenue Extension',names:['Tikling','WalterMart Taytay','Panasonic Taytay','Sierra Valley','STI Ortigas','Cainta Junction','Robinsons Cainta','SM City East Ortigas','Countryside','De Castro','Lifehomes']}
 ]
 function roadAccess(route:Route,origin:Point,destination:Point):Route{
-  if(!localServices.has(route.id) || route.estimatedAccess)return route
+  if((!route.trace && !localServices.has(route.id)) || route.estimatedAccess)return route
   const inserts:{index:number;stop:Stop}[]=[]
   for(const point of [origin,destination]){
     const snap=along(route.points,point)
     if(snap.nearest>160 || snap.index<0 || route.stops.some(s=>meters(point,s[2])<snap.nearest+140))continue
-    const a=route.stops[snap.index],b=route.stops[snap.index+1]
+    let index=snap.index,fraction=snap.fraction
+    if(route.trace){
+      const positions=route.stops.map(s=>along(route.points,s[2]).position)
+      index=positions.findIndex(pos=>pos>snap.position)-1
+      if(index<0)continue
+      fraction=(snap.position-positions[index])/(positions[index+1]-positions[index])
+    }
+    const a=route.stops[index],b=route.stops[index+1]
     if(!a || !b || meters(a[2],b[2])>2000)continue
     const corridor=corridors.find(c=>{
       const i=c.names.findIndex(n=>a[0].startsWith(n)),j=c.names.findIndex(n=>b[0].startsWith(n))
       return i>=0 && j>=0 && Math.abs(i-j)===1
     })
     if(!corridor)continue
-    const from=a[0].split(' / ')[0],toward=b[0].split(' / ')[0]
-    inserts.push({index:snap.index+snap.fraction,stop:[
-      corridor.road+' near '+(snap.fraction<.5?from:toward),
+    const label=(s:Stop)=>s[0].startsWith('Felix Avenue /')?s[0].split(' / ')[1]:s[0].split(' / ')[0]
+    const from=label(a),toward=label(b)
+    inserts.push({index:index+fraction,stop:[
+      corridor.road+' near '+(fraction<.5?from:toward),
       'Estimated road section between '+from+' and '+toward+'. Travel toward '+toward+'. Confirm a permitted stop locally. The dot is not a loading bay.',
       snap.projected
     ]})
@@ -80,10 +93,21 @@ function roadAccess(route:Route,origin:Point,destination:Point):Route{
   if(!inserts.length)return route
   const stops=route.stops.slice()
   for(const entry of inserts.sort((a,b)=>b.index-a.index))stops.splice(Math.floor(entry.index)+1,0,entry.stop)
-  return {...route,estimatedAccess:true,stops,points:stops.map(s=>s[2])}
+  return {...route,estimatedAccess:true,stops,points:route.trace?route.points:stops.map(s=>s[2])}
+}
+function isLoobTransfer(routes:Route[],origin:Point,destination:Point){
+  const loob=otherServices.find(r=>r.id==='junction-loob')!
+  if(!loob.stops.slice(1).some(s=>meters(destination,s[2])<300))return false
+  return routes.some(r=>{
+    if(r.id!=='tropical-tiangge')return false
+    const here=along(r.points,origin)
+    const junction=r.stops.find(s=>s[0].startsWith('Cainta Junction'))!
+    return here.nearest<350 && here.position<along(r.points,junction[2]).position
+  })
 }
 export function findTrips(routes:Route[], origin:Point, destination:Point,boardAt?:Stop) {
   const span=meters(origin,destination)
+  const viaJunction=isLoobTransfer(routes,origin,destination)
   const candidates = routes.flatMap(service => {
     const route=roadAccess(service,origin,destination)
     if(route.mode!=='rail' && along(route.points,origin).nearest>1200) return []
@@ -92,9 +116,10 @@ export function findTrips(routes:Route[], origin:Point, destination:Point,boardA
     for(const [i,board] of route.stops.entries()) {
       if(boardAt && board!==boardAt)continue
       const first = meters(origin,board[2])
-      if((route.id==='angono-megamall' && first>350) || first>1200 || (exactStation && board!==exactStation)) continue
+      if((route.id==='angono-megamall' && first>350) || (route.id==='junction-loob' && first>600) || first>1200 || (exactStation && board!==exactStation)) continue
       for(const exit of route.stops.slice(i+1)) {
         const last = meters(destination,exit[2])
+        if(viaJunction && last>400)continue
         if(last>1200 || first+last>=span || (best && first+last>=best.first+best.last)) continue
         const ride = Math.max(0,along(route.points,exit[2]).position-along(route.points,board[2]).position)
         if(ride<1)continue
@@ -136,6 +161,7 @@ export function pointFromText(value:string): Point | undefined {
 
 
 export function connections(routes:Route[], origin:Point, destination:Point) {
+  const viaJunction=isLoobTransfer(routes,origin,destination)
   const direct = findTrips(routes,origin,destination)
   const options = []
   const span=meters(origin,destination)
@@ -150,6 +176,8 @@ export function connections(routes:Route[], origin:Point, destination:Point) {
       const previous=stops.slice(stops.indexOf(inbound.board),stops.indexOf(stop))
       if(previous.some(s=>meters(s[2],destination)<=150))continue
       for (const onward of findTrips(arrivals,stop[2],destination)) {
+        if(viaJunction && onward.last>400)continue
+        if(onward.route.id==='junction-loob' && !stop[0].startsWith('Cainta Junction'))continue
         if(first.id==='angono-megamall' && direct.some(t=>t.first<150 && t.last<150))continue
         if(first.id==='sample-tropical' && onward.route.id==='demo-1' && stop[0]!=='Tropical / Sta. Lucia')continue
         if (onward.route.id === first.id || onward.first > 400 || onward.ride < 500) continue
@@ -175,7 +203,9 @@ export function connections(routes:Route[], origin:Point, destination:Point) {
   // A roadside transfer with no terminal costs extra waiting and wayfinding time.
   function score(t:{inbound:ReturnType<typeof findTrips>[number];onward:ReturnType<typeof findTrips>[number];minutes:number}){
     const roadside=through(t.inbound) && t.onward.route.mode!=='rail' && t.onward.route.stops[0]!==t.onward.board
-    return t.minutes+t.inbound.first/65+(roadside?9:0)+(through(t.inbound)?4:0)
+    // Long gaps between landmarks understate travel time on untraced roads.
+    const sparse=t.onward.route.mode!=='rail' && !t.onward.route.trace && t.onward.ride>5000
+    return t.minutes+(sparse?8:0)+t.inbound.first/65+(roadside?9:0)+(through(t.inbound)?4:0)
   }
   return options.sort((a,b)=>score(a)-score(b)).filter((v,i,list)=>list.findIndex(x=>x.inbound.route.id===v.inbound.route.id && x.onward.route.id===v.onward.route.id)===i)
 }
