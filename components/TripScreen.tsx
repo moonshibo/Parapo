@@ -9,7 +9,7 @@ import type {Point} from '../lib/planner'
 type Props = {
   choices:ReactNode
   guide:(guided:boolean,expanded:boolean,onExit:()=>void)=>ReactNode
-  searchForm:ReactNode
+  searchForm:(still:boolean)=>ReactNode
   options:ReactNode
   renderMap:(position:Point|undefined,layers:string[],dark:boolean,accuracy?:number)=>ReactNode
   summary:string
@@ -99,13 +99,13 @@ export default function TripScreen({renderMap,summary,searchForm,guide,choices,o
       {settings && <div className="ride-options">
         <fieldset><legend>Trip guide</legend>
         {[['One step at a time',guided,setGuided],['Larger instructions',large,setLarge],['Reduce motion',still,setStill]].map(([label,value,set])=><label key={String(label)}><input type="checkbox" checked={Boolean(value)} onChange={e=>(set as (v:boolean)=>void)(e.target.checked)}/>{String(label)}</label>)}</fieldset>
-        <fieldset><legend>Show on map</legend><div className="map-layer-buttons">{['MRT-3','LRT-1','LRT-2','Terminals'].map(name=><button key={name} className="secondary" aria-pressed={layers.includes(name)} onClick={()=>setLayers(current=>current.includes(name)?current.filter(x=>x!==name):[...current,name])}>{name}</button>)}</div></fieldset>
+        <fieldset><legend>Show on map</legend><div className="map-layer-buttons">{['MRT-3','LRT-1','LRT-2','Terminals','Landmarks'].map(name=><button key={name} className="secondary" aria-pressed={layers.includes(name)} onClick={()=>setLayers(current=>current.includes(name)?current.filter(x=>x!==name):[...current,name])}>{name}</button>)}</div></fieldset>
         {options}
         <button type="button" className="secondary" onClick={onExit}>Standard planner &amp; examples</button>
         <button type="button" className="primary" onClick={()=>setSettings(false)}>Done</button>
       </div>}
       <div hidden={settings||collapsed} className="sheet-body">
-        {!summary?searchForm:<>
+        {!summary?searchForm(still || settings || collapsed):<>
           <div className="ride-actions">
             <button onClick={onEdit}>Edit trip</button>
             <button aria-pressed={tracking} onClick={locate}>{locateLabel}</button>

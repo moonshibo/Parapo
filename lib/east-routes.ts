@@ -45,14 +45,14 @@ function metrolink(via:string,stops:Stop[]){
   return [route('metro-'+via,'Robinsons Antipolo → PITX via '+via,'bus','PITX via '+via,busStops),
     route('metro-'+via+'-return','PITX → Robinsons Antipolo via '+via,'bus','Antipolo via '+via,[...busStops].reverse())]
 }
-const lifehomes=existing.get('Lifehomes / Jennys')!
-const smEast=landmark('SM City East Ortigas',121.10534,14.58834,'Ortigas Avenue Extension. For the Cubao terminal, confirm the mall loading bay; for Crossing or Quiapo, board a westbound vehicle at a permitted roadside stop.')
+const lifehomes=existing.get('Lifehomes / Lucky Gold Plaza')!
+const smEast=landmark('SM City East Ortigas',121.10476,14.58875,'Ortigas Avenue Extension. For the Cubao terminal, confirm the mall loading bay; for Crossing or Quiapo, board a westbound vehicle at a permitted roadside stop.')
 const countryside=landmark('Countryside, Pasig',121.1022,14.5885,'Use the westbound Ortigas Avenue Extension side toward Lifehomes and IPI. Check the vehicle signboard before boarding.')
 const deCastro=landmark('De Castro, Pasig',121.1003,14.5885,'Use the westbound Ortigas Avenue Extension side toward Lifehomes and IPI. Check the vehicle signboard before boarding.')
 // The mall and these neighborhoods lie on the westbound Ortigas corridor; do not send riders east to a Cubao terminal.
 export const ortigasWestboundStops=[smEast,countryside,deCastro]
 export const westTerminals:Stop[]=[
-  landmark('SM East Ortigas · Cubao terminal',121.10534,14.58834,'Cubao loading bay near SM City East Ortigas. This terminal is useful when starting near the mall; from Countryside, De Castro or Lifehomes, use a westbound roadside stop or the Lifehomes Cubao queue instead. Ask “Via Eastwood po ba?” before boarding.'),
+  landmark('SM East Ortigas · Cubao terminal',121.10476,14.58875,'Cubao loading bay near SM City East Ortigas. This terminal is useful when starting near the mall; from Countryside, De Castro or Lifehomes, use a westbound roadside stop or the Lifehomes Cubao queue instead. Ask “Via Eastwood po ba?” before boarding.'),
   landmark('Lifehomes / Lucky Gold Plaza · Cubao terminal',...lifehomes[2],'Look beside the westbound babaan for the Cubao queue. Stay on the side toward IPI and EDSA. Ask whether this jeep passes Eastwood on C5.'),
   landmark('But First Coffee Lifehomes · Ayala C5 terminal',...lifehomes[2],'At Lifehomes / Lucky Gold Plaza, look for But First Coffee for the Ayala via C5 queue. Use the westbound side toward IPI. The Cubao queue is beside the babaan. Both pins mark the approximate Lifehomes area.')
 ]

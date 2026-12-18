@@ -6,11 +6,12 @@ import {westTerminals} from '../lib/east-routes'
 import {railRoutes} from '../lib/rail'
 import type {Point,Route} from '../lib/planner'
 
-export const layerNames=['MRT-3','LRT-1','LRT-2','Terminals'] as const
+import {rideColor} from '../lib/ride-color'
+import {demoRoutes,modes} from '../lib/planner'
+export const layerNames=['MRT-3','LRT-1','LRT-2','Terminals','Landmarks'] as const
 const colors=['#aa6513','#20733a','#6554ac']
-const rideColor=(mode:Route['mode'])=>mode==='rail'?'#6554ac':mode==='bus'?'#a9622a':mode==='uv'?'#87622c':'#256b55'
 const terminals:[string,Point][]=[
-  ['Palmera 1 FX · approximate',[121.132,14.576]],
+  ['Palmera 1 FX · approximate',[121.14242,14.57777]],
   ...westTerminals.map(([name,,point]):[string,Point]=>[name,point]),
   ['RRCG Taytay',[121.13885,14.55211]],
   ['G-Liner Taytay · confirm bay',[121.14189,14.54889]]
@@ -57,6 +58,11 @@ export default function LiveMap({onPin,currentOrigin,routes,origin,destination,p
         }
       }
     }
+    for(const route of routes)if(!route.context)for(const [name,,point] of route.stops){
+      const title=document.createElement('span')
+      title.textContent=name+' · '+route.alias
+      L.circleMarker(latLng(point),{radius:5,color:rideColor(route.mode),weight:2,fillColor:'white',fillOpacity:1,bubblingMouseEvents:false}).bindTooltip(title).addTo(group)
+    }
     const legs=routes.filter(r=>!r.context && r.points.length)
     if(origin && destination && legs.length){
       let previous=origin
@@ -86,6 +92,27 @@ export default function LiveMap({onPin,currentOrigin,routes,origin,destination,p
       L.polyline(route.points.map(latLng),{color:colors[index],weight:4,opacity:.8}).addTo(group).bringToBack()
       for(const [name,,point] of route.stops)L.circleMarker(latLng(point),{radius:4,color:colors[index],fillColor:'white',fillOpacity:1}).bindTooltip(name).addTo(group)
     })
+    if(layers.includes('Landmarks')){
+      // Merge co-located services but never advertise boarding at the last stop.
+      const places=new Map<string,{point:Point;name:string;rides:Set<string>}>()
+      for(const route of demoRoutes)if(route.mode!=='rail')for(const [name,,point] of route.stops.slice(0,-1)){
+        const key=point.join(',')
+        const place=places.get(key)??{point,name,rides:new Set<string>()}
+        place.rides.add(modes[route.mode]+' · '+route.alias)
+        places.set(key,place)
+      }
+      places.forEach(({name,point,rides})=>{
+        const info=document.createElement('div')
+        const title=document.createElement('strong')
+        title.textContent=name
+        info.append(title)
+        for(const line of [...rides,'Community guide · confirm the loading side.']){
+          info.append(document.createElement('br'),line)
+        }
+        L.circleMarker(latLng(point),{radius:7,color:'#fff',weight:2,fillColor:'#236746',fillOpacity:1,bubblingMouseEvents:false})
+          .bindPopup(info,{maxHeight:180}).bindTooltip(name).addTo(group)
+      })
+    }
     if(layers.includes('Terminals'))for(const [name,point] of terminals)L.circleMarker(latLng(point),{radius:7,color:'#70451d',fillColor:'#ffca75',fillOpacity:1}).bindTooltip(name,{permanent:true,direction:'auto'}).addTo(group)
     if(!destination&&!origin&&group.getLayers().length)view.fitBounds(group.getBounds(),{padding:[36,36],maxZoom:14})
     return ()=>{group.remove()}

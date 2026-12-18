@@ -10,6 +10,7 @@ export default function CommuteMap(props: Props) {
   const container = useRef<HTMLDivElement>(null)
   const view = useRef<MapView>()
   const latest = useRef(props)
+  const [ready,setReady]=useState(false)
   const [fallback, setFallback] = useState(false)
   useEffect(() => {
     latest.current = props
@@ -21,16 +22,20 @@ export default function CommuteMap(props: Props) {
     if (fallback) return
     let disposed = false
 
+    const timeout=window.setTimeout(()=>setFallback(true),12000)
     import('./map-renderer').then(module => {
       if (disposed || !container.current) return
-      const map: MapView = module.mount(container.current, (p: Point) => latest.current.onPin(p), () => setFallback(true))
+      const map: MapView = module.mount(container.current, (p: Point) => latest.current.onPin(p), () => {if(!disposed)setFallback(true)}, () => {
+        window.clearTimeout(timeout)
+        if(!disposed)setReady(true)
+      })
       view.current = map
       map.update(latest.current)
     }).catch(() => { if (!disposed) setFallback(true) })
-    return () => { disposed = true; view.current?.remove(); view.current = undefined }
+    return () => { disposed = true; window.clearTimeout(timeout); view.current?.remove(); view.current = undefined }
   }, [fallback])
-  if (fallback) return <FallbackMap {...props}/>
-  return <div ref={container} className="commute-map" aria-label="Commute route map"/>
+  return <div className="desktop-canvas">
+    {!fallback && <div ref={container} style={{visibility:ready?'visible':'hidden'}} className="commute-map" aria-label="Commute route map"/>}
+    {(!ready || fallback) && <FallbackMap {...props}/>}
+  </div>
 }
-
-

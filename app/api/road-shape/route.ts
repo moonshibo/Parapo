@@ -7,8 +7,9 @@ export const dynamic='force-dynamic'
 export async function POST(request:NextRequest){
   let points:unknown
   try{points=(await request.json()).points}catch{return NextResponse.json({error:'Invalid request'},{status:400})}
-  if(!Array.isArray(points)||points.length<2||points.length>24||!points.every(isPoint))return NextResponse.json({error:'Invalid route points'},{status:400})
-  if(process.env.NODE_ENV==='production'&&!process.env.OSRM_ROUTE_URL)return NextResponse.json({error:'Road routing is not configured'},{status:503})
+  if(!Array.isArray(points)||points.length<2||points.length>32||!points.every(isPoint))return NextResponse.json({error:'Invalid route points'},{status:400})
+  const approximate=()=>NextResponse.json({points,source:'approximate'})
+  if(process.env.NODE_ENV==='production'&&!process.env.OSRM_ROUTE_URL)return approximate()
   const coordinates=(points as Point[]).map(([lng,lat])=>`${lng.toFixed(6)},${lat.toFixed(6)}`).join(';')
   const base=process.env.OSRM_ROUTE_URL||'https://routing.openstreetmap.de/routed-car/route/v1/driving'
   try{
@@ -19,5 +20,5 @@ export async function POST(request:NextRequest){
     if(data.code!=='Ok'||!Array.isArray(shape)||shape.length<2||shape.length>10000||!shape.every(isPoint))throw Error('Invalid geometry')
     if(!Array.isArray(data.waypoints)||data.waypoints.some((w:{distance?:number})=>!Number.isFinite(w.distance)||w.distance!>180))throw Error('Road is too far from a route point')
     return NextResponse.json({points:shape,source:'OpenStreetMap road routing'})
-  }catch{return NextResponse.json({error:'Road geometry unavailable'},{status:503})}
+  }catch{return approximate()}
 }

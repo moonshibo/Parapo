@@ -1,0 +1,23 @@
+# Directional boarding in the community guide
+
+The release covers selected routes between Rizal, Pasig, Quezon City and Manila. A stop represents a landmark area. Confirm the legal loading side, operating hours and actual service with a driver or dispatcher. The guide has no vehicle tracking or live bay availability.
+
+## What the planner checks
+
+1. Use the device fix, pinned location or named neighborhood as the origin. A neighborhood coordinate is only an area reference.
+2. Search services with a boarding point and a later exit within 1,200 m of the respective ends. The planner checks the order on each service, also for travel in reverse. Two lines crossing on the map do not establish a transfer.
+3. Check one change of vehicles with at most 400 m between mapped stops. Penalize long approaches, reject backtracking past the destination and keep rail options. Estimates use straight-line distances. A wall, river, subdivision gate or one-way street can change the actual journey.
+4. The rider can choose another reachable landmark on the selected service without changing the original start. The map clips the trip to the chosen boarding and alighting points.
+5. Missing road routing returns approximate geometry between route landmarks. Solid road geometry requires a configured OSRM_ROUTE_URL. A car routing result is still only a guide to a public vehicle's path.
+
+## Evidence and gaps
+
+- [Puregold Taytay](https://mapcarta.com/W29086169) is the Avenida Tanchoco site. Distinguish it from Puregold Jr. [Taytay discussion](https://www.reddit.com/r/taytayrizal/comments/1vy1jp3/) and [Bagong Palengke](https://www.reddit.com/r/HowToGetTherePH/comments/1f4u7a4/) describe the Manila East Road corridor. Verify each signboard and pickup side near Puregold.
+- [SM Taytay](https://www.reddit.com/r/HowToGetTherePH/comments/1ppke20/), [Sierra Valley](https://www.reddit.com/r/HowToGetTherePH/comments/14gpiqw/), [Felix Avenue and Marcos Highway](https://www.reddit.com/r/HowToGetTherePH/comments/1h13p80/) and [Anonas](https://www.reddit.com/r/commutersph/comments/1nk5z0g/) inform the Cubao example. [Riders disagree on direct availability](https://www.reddit.com/r/HowToGetTherePH/comments/1niiqg1/). Confirm the Cubao sign or transfer from Tropical to LRT-2.
+- [RTU Pasig reports](https://www.reddit.com/r/HowToGetTherePH/comments/1cn4n2o/) and [additional directions](https://www.reddit.com/r/HowToGetTherePH/comments/1ckw6ih/) inform the Jenny’s / C. Raymundo transfer. Confirm the tricycle queue near Burger King and the campus gate. No return trip was inferred.
+- Neighborhood pins via OpenStreetMap and Mapcarta cover [Monteverde Royale](https://mapcarta.com/N255071081), [Montevista Heights](https://mapcarta.com/W230219499) and [Golden City](https://mapcarta.com/W237193506). The nearest road by distance may be inaccessible. Test with a pin at each actual exit.
+- Other geographic references include [Tikling](https://mapcarta.com/N2441321075), [STI](https://mapcarta.com/W610786030), [Junction](https://mapcarta.com/N13307483805), [Lucky Gold](https://mapcarta.com/W30756083), [IPI](https://mapcarta.com/N10273071048), [Greenhills](https://mapcarta.com/N3257510808), [V. Mapa](https://mapcarta.com/N13257264438) and [Legarda](https://mapcarta.com/N7900794513). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright).
+
+## Adding a corridor
+
+Record the direction, vehicle, signboard, ordered landmarks, pickup side, restrictions, source and observation date. Confirm that each service permits boarding and alighting before promoting it to verified data. Add sequences in lib/road-landmarks.ts only to the corresponding service and direction. Keep limited-stop services separate. Never use a user's private GPS history to create a public stop. Add forward, reverse and unrelated-route regressions in tests/landmark-routing.cjs.

@@ -1,6 +1,8 @@
 import {Map, NavigationControl, LngLatBounds} from 'maplibre-gl'
 
-export function mount(element, onPin, onFailure) {
+import {rideColor as inkColor} from '../lib/ride-color'
+
+export function mount(element, onPin, onFailure, onReady) {
   const map = new Map({
     container: element, center: [121.1,14.592], zoom: 11, scrollZoom: true,
     doubleClickZoom: true, touchZoomRotate: true,
@@ -10,7 +12,6 @@ export function mount(element, onPin, onFailure) {
   map.on('click', e => onPin([e.lngLat.lng,e.lngLat.lat]))
   map.getCanvas().addEventListener('webglcontextlost',onFailure)
   let latest, previousRoutes, previousOrigin, previousDestination, previousInk='', frame, ready = false
-  const inkColor=mode=>mode==='rail'?'#6554ac':mode==='bus'?'#a9622a':mode==='uv'?'#87622c':'#256b55'
   const collection=features=>({type:'FeatureCollection',features})
   function partial(points,fraction){
     if(fraction>=1)return points
@@ -114,6 +115,11 @@ export function mount(element, onPin, onFailure) {
     map.addLayer({id:'selected-rides',type:'line',source:'ink',filter:['!=',['get','approximate'],true],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['get','color'],'line-width':5}})
     map.addLayer({id:'approximate-rides',type:'line',source:'ink',filter:['==',['get','approximate'],true],layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':['get','color'],'line-width':5,'line-dasharray':[1,1.4]}})
     map.addLayer({id:'stops',type:'circle',source:'trip',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':['get','color'],'circle-radius':['get','radius'],'circle-stroke-width':2,'circle-stroke-color':'white'}})
+    map.resize()
+    map.once('idle',()=>{
+      if(map.queryRenderedFeatures().some(f=>f.source!=='trip' && f.source!=='ink'))onReady()
+      else onFailure()
+    })
     ready=true
     draw()
   })

@@ -23,17 +23,21 @@ function crossing(a:Point,b:Point,c:Point,d:Point){
   const det=x*v-y*u
   if(Math.abs(det)<1e-13)return
   const dx=c[0]-a[0],dy=c[1]-a[1],t=(dx*v-dy*u)/det,s=(dx*y-dy*x)/det
-  if(t>=-1e-8 && t<=1+1e-8 && s>=-1e-8 && s<=1+1e-8)return Math.max(0,Math.min(1,t))
+  if(t>0.001 && t<0.999 && s>0.001 && s<0.999)return t
 }
 export function tripLines(legs:Leg[],routes:Route[]):Route[]{
   const primary=legs.map(clipLeg)
   const context:Route[]=[]
   const seen=new Set<string>()
   for(const route of routes){
+    // Connecting sparse community landmarks with straight segments can create phantom crossings.
+    // Keep rail and traced geometry eligible. Never infer transfers from the line intersection.
+    if(route.mode!=='rail' && route.geometrySource!=='road')continue
     if(legs.some(l=>l.route.id===route.id))continue
     for(let i=1;i<route.points.length;i++){
       const a=route.points[i-1],b=route.points[i],span=250/(meters(a,b)||1)
       for(const leg of primary)for(let j=1;j<leg.points.length;j++){
+        if(leg.mode!=='rail' && leg.geometrySource!=='road')continue
         const t=crossing(a,b,leg.points[j-1],leg.points[j])
         if(t===undefined)continue
         const points=[mix(a,b,Math.max(0,t-span)),mix(a,b,Math.min(1,t+span))]

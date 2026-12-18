@@ -3,22 +3,36 @@ import {useEffect,useState} from 'react'
 import {modes,type findTrips} from '../lib/planner'
 import {stationName} from '../lib/rail'
 type Ride=ReturnType<typeof findTrips>[number]
-export function RideGuide({legs,to,guided=true,expanded=false,onExit}:{guided?:boolean;expanded?:boolean;legs:Ride[];to:string;onExit?:()=>void}){
+export function RideGuide({boardPicker,legs,to,guided=true,expanded=false,onExit}:{boardPicker?:React.ReactNode;guided?:boolean;expanded?:boolean;legs:Ride[];to:string;onExit?:()=>void}){
   const [step,setStep]=useState(0)
   function advance(index:number) {
     setStep(index)
     const sheet=document.querySelector('.trip-screen .trip-sheet')
     if(sheet) sheet.scrollTop=0
   }
+  useEffect(()=>{
+    const sheet=document.querySelector('.trip-screen .trip-sheet')
+    if(sheet)sheet.scrollTop=0
+  },[])
   const steps=legs.flatMap((leg,i)=>{
     const isRail=leg.route.mode==='rail'
     const next=legs[i+1]
     const transferTip=next && next.first>15
       ? ['Walk to '+next.board[0]+' (about '+Math.round(next.first)+' m straight-line). Use marked crossings.']
       : []
-    const target=isRail?stationName(leg.exit[0]):leg.exit[0]
+    const via=leg.route.stops.slice(leg.route.stops.indexOf(leg.board)+1,leg.route.stops.indexOf(leg.exit))
+    const target=isRail?stationName(leg.exit[0]):leg.exit[0].split(' / ')[0]
+    const approach=!i && leg.first>80
+      ? ['About '+Math.round(leg.first)+' m straight-line to '+leg.board[0]+'. Check access from your gate or ask for a local tricycle.']
+      : []
+    const tips=[
+      ...approach,leg.board[1],
+      ...(leg.route.id==='sample-quiapo' && !leg.board[1].includes('RRCG')?['Look for RRCG or G-Liner with a QUIAPO sign.']:[]),
+      isRail?'Check the platform direction toward '+leg.route.alias+'.':'Ask “Dadaan po ba kayo sa '+target+'?”',
+      ...(via.length?['Watch for '+via.slice(-2).map(stop=>stop[0]).join(' → ')+' before your stop.']:[])
+    ]
     return [
-      {title:(i?'Transfer to ':'Board ')+modes[leg.route.mode]+' at '+leg.board[0],isRail,signboard:leg.route.alias,tips:[...(!i && leg.first>80?['Head to '+leg.board[0]+' (about '+Math.round(leg.first)+' m straight-line). Check the crossing and loading side.']:[]),leg.board[1],...(isRail?['Check the platform direction toward '+leg.route.alias+'.','Ask a guard inside the station: “'+target+' po?”']:['Ask “Dadaan po ba sa '+leg.exit[0]+'?”'])],sayLabel:isRail?'Ask a guard inside the station':'Say to the driver',say:isRail?'“'+target+' po?”':'“Sa '+leg.exit[0]+' po. Pababa po doon.”',fare:leg.route.fare_estimate},
+      {title:(i?'Transfer to ':'Board ')+modes[leg.route.mode]+' at '+leg.board[0],isRail,signboard:leg.route.alias,tips,sayLabel:isRail?'Ask a guard inside the station':'Say to the driver',say:isRail?'“'+target+' po?”':'“Sa '+target+' po. Pababa po doon.”',fare:leg.route.fare_estimate},
       {title:'Get off at '+leg.exit[0],isRail,signboard:'',tips:[...leg.exit[1].split(/(?<=\.)\s+(?=For |Follow |Look |Use |Ask |Walk |Take |Turn |Check |Confirm )/),...transferTip],sayLabel:'',say:'',fare:null}
     ]
   })
@@ -30,14 +44,17 @@ export function RideGuide({legs,to,guided=true,expanded=false,onExit}:{guided?:b
     <div className="guide-progress" role="progressbar" aria-label="Trip checkpoints completed" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={step}><span style={{width:progress+'%'}}/></div>
     <div className="guide-checkpoints" aria-label="Trip checkpoints">{steps.map((item,i)=><span key={i} className={i<step?'done':i===step?'current':''} title={item.title}>{i<step?'✓':i+1}</span>)}</div>
     <div className="next-ride-card" aria-live="polite"><span className="next-ride-count">{step>=steps.length?'Trip complete':'Checkpoint '+(step+1)+' of '+steps.length}</span><strong>{step>=steps.length?'Nakarating ka na':current?.title??'Choose a route'}</strong>{step<steps.length&&current?.signboard&&<div className="next-ride-sign"><span>{current.isRail?'Platform bound for':'Look for this karatula'}</span><b>{current.signboard}</b></div>}
+      {step<steps.length&&current?.say&&<p className="guide-say"><small>{current.sayLabel}</small><strong>{current.say}</strong></p>}
       {step < steps.length && (
         <ul className="checkpoint-tips">
           {current.tips.filter(Boolean).map(tip => <li key={tip}>{tip}</li>)}
         </ul>
       )}
-      {step<steps.length&&current?.say&&<p className="guide-say"><small>{current.sayLabel}</small><strong>{current.say}</strong></p>}{step<steps.length&&current?.signboard&&<p className="guide-fare">Fare: {current.isRail?'Buy a Single Journey Ticket at the booth or tap a Beep card':current.fare?`About ₱${current.fare} · confirm before boarding`:'Ask the driver or dispatcher before boarding'}</p>}{current?.signboard==='BINANGONAN'&&<p className="guide-note">Parklea Binangonan jeeps may be scarce. Ask at the Crossing queue. If none is available, take an Antipolo jeep or minibus to Tikling, then a BINANGONAN / ANGONO jeep.</p>}</div>
+      {step===0 && boardPicker}
+      {step<steps.length&&current?.signboard&&<p className="guide-fare">Fare: {current.isRail?'Buy a Single Journey Ticket at the booth or tap a Beep card':current.fare?`About ₱${current.fare} · confirm before boarding`:'Ask the driver or dispatcher before boarding'}</p>}{current?.signboard==='BINANGONAN'&&<p className="guide-note">Parklea Binangonan jeeps may be scarce. Ask at the Crossing queue. If none is available, take an Antipolo jeep or minibus to Tikling, then a BINANGONAN / ANGONO jeep.</p>}</div>
     {step>=steps.length?<div className="trip-complete"><p>Be careful and vigilant with your surroundings.</p><button type="button" className="primary" onClick={onExit}>Exit map</button></div>:guided&&steps.length>0&&<div className="guide-actions">{step>0&&<button className="secondary" onClick={()=>advance(step-1)}>Previous</button>}<button className="primary" onClick={()=>advance(step+1)}>{step+1===steps.length?'Finish trip':'Mark done · Next'}</button></div>}
     </>}
+    {!guided && boardPicker}
     {(expanded || !guided) && <ol className="ride-guide">{steps.map(({title,tips,signboard,isRail,say},i)=><li key={i} className={guided ? (i<step?'done':i===step?'current':'') : ''}><strong>{i+1}. {title}</strong>
       {signboard && <div className="next-ride-sign"><span>{isRail ? 'Platform bound for' : 'Look for this karatula'}</span><b>{signboard}</b></div>}
       {say && <p>{isRail ? "Ask a guard " : "Tell the driver "}{say}</p>}

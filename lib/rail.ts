@@ -24,7 +24,7 @@ const lines: Record<string, Station[]> = {
     ['J. Ruiz',121.0260,14.6106], ['Gilmore',121.0341,14.6135],
     ['Betty Go-Belmonte',121.0421,14.6181], ['Araneta Center–Cubao',121.0524,14.6228],
     ['Anonas',121.0648,14.6280], ['Katipunan',121.0732,14.6308],
-    ['Santolan',121.0859,14.6222], ['Marikina–Pasig',121.1032,14.6201],
+    ['Santolan',121.0859,14.6222], ['Marikina–Pasig',121.10065,14.62044],
     ['Antipolo',121.1311,14.6256],
   ],
   'MRT-3': [

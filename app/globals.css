@@ -478,3 +478,37 @@ body:has(.ride-screen) > .policy-links {display:none}
 .ride-screen .sheet-body .notice {font-size:14px;line-height:1.5}
 @media(prefers-reduced-motion:reduce){.guide-progress span{transition:none}}
 .still-map .guide-progress span {transition:none}
+
+/* Keep the raster map interactive while the 3D style and tiles load. */
+.desktop-canvas {position:relative;min-height:300px;flex:1}
+.desktop-canvas .commute-map {position:absolute;inset:0;width:100%;height:100%}
+.desktop-canvas .commute-map .leaflet-tile-pane {filter:none}
+.ride-screen .trip-sheet,.ride-screen .ride-choices {scrollbar-width:none}
+.ride-screen .trip-sheet::-webkit-scrollbar,.ride-screen .ride-choices::-webkit-scrollbar {display:none}
+.ride-screen .trip-sheet {scroll-padding-bottom:84px}
+.ride-screen .trip-sheet .guide-say {padding:8px 12px}
+.ride-screen .trip-sheet .next-ride-card {gap:4px}
+.ride-screen .ride-choices button {scroll-snap-align:start}
+.ride-screen .ride-choices {scroll-snap-type:x proximity}
+@media(max-width:760px) and (min-height:561px) {
+  .ride-screen:not(.sheet-expanded) .trip-sheet:has(.route-guide):not(:has(.ride-options,.ride-guide)) {max-height:62dvh}
+}
+.sample-strip,.trip-screen section.sample-strip {
+  display:block;margin-top:12px;border-top:1px solid var(--line);padding:0;
+  color:var(--sheet-ink,var(--forest));touch-action:pan-y pinch-zoom
+}
+.sample-tools {display:flex;align-items:center;font-size:13px;font-weight:600;color:var(--sheet-sub,var(--muted))}
+.sample-tools span {margin-right:auto}
+.sample-strip button {color:inherit;background:none;border:0;padding:0}
+.sample-tools button {display:grid;place-items:center;width:44px;height:44px}
+.sample-try {display:grid;grid-template-columns:1fr auto;align-items:center;width:100%;gap:5px;text-align:left;font-size:15px;line-height:1.4}
+.sample-try span,.sample-try small {display:flex;gap:5px;align-items:center;font-size:13px;font-weight:600}
+.sample-try small {grid-column:1/-1;flex-wrap:wrap;gap:5px 10px;font-weight:400;font-size:14px}
+.sample-try b {font-size:12px;padding:3px 7px;border-radius:4px;background:#19533e;color:white;letter-spacing:.02em}
+.sample-strip button:hover {text-decoration:underline}
+
+.boarding-options {font-size:14px;margin-block:4px}
+.boarding-options summary {cursor:pointer;font-weight:600;padding-block:12px}
+.boarding-options button {display:block;min-height:44px;text-align:left;padding:6px 0}
+.boarding-options button[aria-pressed=true] {font-weight:700}
+.boarding-options button[aria-pressed=true]::before {content:'✓ '}

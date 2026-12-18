@@ -3,7 +3,8 @@ import { useEffect,useRef } from 'react'
 import L from 'leaflet'
 import type { Point, Route } from '../lib/planner'
 
-const rideColor=(mode:Route['mode'])=>mode==='rail'?'#6554ac':mode==='bus'?'#a9622a':mode==='uv'?'#87622c':'#256b55'
+import {rideColor} from '../lib/ride-color'
+import {themedTiles} from './themed-tiles'
 const latLng = ([lng,lat]:Point):L.LatLngTuple => [lat,lng]
 
 export default function CommuteMap({position,origin,destination,routes,onPin}:{position?:Point;origin?:Point;destination?:Point;routes:Route[];onPin:(point:Point)=>void}) {
@@ -18,13 +19,18 @@ export default function CommuteMap({position,origin,destination,routes,onPin}:{p
     if(!container.current) return
     const instance = L.map(container.current,{scrollWheelZoom:true,touchZoom:true,doubleClickZoom:true,zoomControl:false}).setView([14.592,121.1],12)
     L.control.zoom({position:'bottomright'}).addTo(instance)
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(instance)
+    let tiles=themedTiles(document.documentElement.dataset.theme==='dark').addTo(instance)
+    const observer=new MutationObserver(()=>{
+      tiles.remove()
+      tiles=themedTiles(document.documentElement.dataset.theme==='dark').addTo(instance)
+    })
+    observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})
     overlay.current = L.featureGroup().addTo(instance)
     instance.on('click',({latlng}:L.LeafletMouseEvent)=>pin.current([latlng.lng,latlng.lat]))
     map.current=instance
     const resize=new ResizeObserver(()=>instance.invalidateSize())
     resize.observe(container.current)
-    return ()=>{resize.disconnect();instance.remove();map.current=undefined;overlay.current=undefined}
+    return ()=>{observer.disconnect();resize.disconnect();instance.remove();map.current=undefined;overlay.current=undefined}
   },[])
 
   useEffect(()=>{
@@ -45,7 +51,11 @@ export default function CommuteMap({position,origin,destination,routes,onPin}:{p
         stroke.animate([{strokeDasharray:length+' '+length,strokeDashoffset:length},{strokeDasharray:length+' '+length,strokeDashoffset:0}],{duration,delay,easing:'ease-in-out',fill:'both'})
         delay+=duration+120
       }
-      route.stops.forEach(([, , point])=>L.circleMarker(latLng(point),{radius:4,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).addTo(group))
+      route.stops.forEach(([name,,point])=>{
+        const label=document.createElement('span')
+        label.textContent=name
+        L.circleMarker(latLng(point),{radius:5,color:'#fff',weight:2,fillColor:color,fillOpacity:1}).bindTooltip(label).addTo(group)
+      })
     })
     lastRide.current=signature
     if(origin) L.circleMarker(latLng(origin),{radius:9,weight:3,color:'white',fillColor:'#226448',fillOpacity:1}).bindTooltip('Starting point').addTo(group)
