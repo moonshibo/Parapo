@@ -1,6 +1,6 @@
 'use client'
 import {useEffect,useRef} from 'react'
-import {themedTiles} from './themed-tiles'
+import {leafletBase} from './leaflet-base'
 import L from 'leaflet'
 import {westTerminals} from '../lib/east-routes'
 import {railRoutes} from '../lib/rail'
@@ -21,13 +21,14 @@ type Props={onPin:(p:Point)=>void;currentOrigin:boolean;routes:Route[];origin?:P
 export default function LiveMap({onPin,currentOrigin,routes,origin,destination,position,layers,dark,accuracy}:Props){
   const host=useRef<HTMLDivElement>(null)
   const map=useRef<L.Map>()
+  const background=useRef<ReturnType<typeof leafletBase>>()
   const firstFix=useRef(false)
   const fitRoute=useRef<()=>void>(()=>{})
   const handlePin=useRef(onPin)
   useEffect(()=>{handlePin.current=onPin},[onPin])
   useEffect(()=>{
     if(!host.current)return
-    const view=L.map(host.current,{zoomControl:false}).setView([14.592,121.1],11)
+    const view=L.map(host.current,{zoomControl:false,zoomAnimation:false,maxZoom:19}).setView([14.592,121.1],11)
     view.on('click',({latlng})=>handlePin.current([latlng.lng,latlng.lat]))
     if(!matchMedia('(pointer: coarse)').matches)L.control.zoom({position:'bottomleft'}).addTo(view)
     view.attributionControl.setPrefix(false)
@@ -37,9 +38,11 @@ export default function LiveMap({onPin,currentOrigin,routes,origin,destination,p
     })
     resize.observe(host.current)
     map.current=view
+    background.current=leafletBase(view,dark,true)
     return ()=>{resize.disconnect();view.remove();map.current=undefined}
   },[])
-  useEffect(()=>{const base=themedTiles(dark).addTo(map.current!);return ()=>{base.remove()}},[dark])
+  useEffect(()=>{background.current?.theme(dark)},[dark])
+  useEffect(()=>{background.current?.update(routes)},[routes])
   useEffect(()=>{
     const view=map.current!
     const group=L.featureGroup().addTo(view)

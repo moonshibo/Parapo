@@ -192,7 +192,7 @@ html[data-theme=dark] .ride-progress .active{background:#98d7b2}
 html[data-theme=dark] .ride-say{border-color:var(--line)}
 html[data-theme=dark] :is(input,textarea)::placeholder{color:#c0d1d8;opacity:1}
 html[data-theme=dark] .maplibregl-ctrl button{color:#233846}
-html[data-theme=dark] .map-card .leaflet-tile-pane{filter:invert(.9) hue-rotate(175deg) saturate(.6)}
+html[data-theme=dark] .map-card .leaflet-tile-pane{filter:none}
 
 .trip-screen[open]{overflow:hidden}
 .trip-screen header{flex:none;min-height:56px;padding:8px 16px}

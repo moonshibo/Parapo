@@ -1,17 +1,24 @@
 import {Map, NavigationControl, LngLatBounds} from 'maplibre-gl'
 
+import {baseStyle, installCommuterStyle} from './commuter-style'
 import {rideColor as inkColor} from '../lib/ride-color'
 
 export function mount(element, onPin, onFailure, onReady) {
   const map = new Map({
     container: element, center: [121.1,14.592], zoom: 11, scrollZoom: true,
     doubleClickZoom: true, touchZoomRotate: true,
-    style: 'https://tiles.openfreemap.org/styles/positron'
+    style: baseStyle
   })
   map.addControl(new NavigationControl(), 'bottom-right')
   map.on('click', e => onPin([e.lngLat.lng,e.lngLat.lat]))
   map.getCanvas().addEventListener('webglcontextlost',onFailure)
   let latest, previousRoutes, previousOrigin, previousDestination, previousInk='', frame, ready = false
+  let fittedBounds
+  function fitTrip(){
+    if(fittedBounds) map.fitBounds(fittedBounds,{padding:{top:46,bottom:46,left:48,right:48},maxZoom:15,duration:0})
+  }
+  // Respect a rider's manual pan or zoom when the surrounding sheet changes.
+  map.on('movestart',e=>{if(e.originalEvent)fittedBounds=undefined})
   const collection=features=>({type:'FeatureCollection',features})
   function partial(points,fraction){
     if(fraction>=1)return points
@@ -35,6 +42,7 @@ export function mount(element, onPin, onFailure, onReady) {
   function draw() {
     if (!ready || !latest) return
     const {origin,destination,routes}=latest
+    style.update(routes)
     const features=[],bounds=new LngLatBounds(),primary=routes.filter(r=>!r.context && r.points.length>1)
     function add(type,coordinates,color,radius=4,width=5){
       features.push({type:'Feature',properties:{color,radius,width},geometry:{type,coordinates}})
@@ -63,26 +71,20 @@ export function mount(element, onPin, onFailure, onReady) {
       frame=requestAnimationFrame(drawFrame)
     }else paintInk(primary,1)
     previousInk=signature
-    if(!bounds.isEmpty() && (latest.position || routes!==previousRoutes || origin!==previousOrigin || destination!==previousDestination)) map.fitBounds(bounds,{padding:36,maxZoom:15,duration:0})
+    if(bounds.isEmpty())fittedBounds=undefined
+    else if(latest.position || routes!==previousRoutes || origin!==previousOrigin || destination!==previousDestination){
+      fittedBounds=bounds
+      map.resize()
+      fitTrip()
+    }
     previousRoutes=routes; previousOrigin=origin; previousDestination=destination
   }
   map.on('error', event => { if (!ready && !event.sourceId && !map.getStyle()?.layers?.length) onFailure() })
-  let basePaint=[]
-  function syncTheme(){
-    const dark=document.documentElement.dataset.theme==='dark'
-    for(const {id,key,original,night} of basePaint)map.setPaintProperty(id,key,dark?night:original)
-  }
+  let style
+  function syncTheme(){style.theme(document.documentElement.dataset.theme==='dark')}
   const themeObserver=new MutationObserver(syncTheme)
   map.on('load',()=>{
-    for(const layer of map.getStyle().layers){
-      const source=layer['source-layer']
-      const colors={background:'#182939',water:'#234967',waterway:'#315673',park:'#254b42',landcover:'#294839',transportation:'#526577',building:'#334454'}
-      const key={background:'background-color',fill:'fill-color',line:'line-color',symbol:'text-color'}[layer.type]
-      if(!key)continue
-      const night=layer.type==='symbol'?'#d2dee4':colors[source] || (layer.type==='line'?'#506273':'#223442')
-      basePaint.push({id:layer.id,key,original:map.getPaintProperty(layer.id,key)??null,night})
-      if(layer.type==='symbol')basePaint.push({id:layer.id,key:'text-halo-color',original:map.getPaintProperty(layer.id,'text-halo-color')??null,night:'#182939'})
-    }
+    style=installCommuterStyle(map)
     syncTheme()
     themeObserver.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})
     const labels = map.getStyle().layers.find(layer => layer.type === 'symbol')?.id
@@ -117,13 +119,13 @@ export function mount(element, onPin, onFailure, onReady) {
     map.addLayer({id:'stops',type:'circle',source:'trip',filter:['==',['geometry-type'],'Point'],paint:{'circle-color':['get','color'],'circle-radius':['get','radius'],'circle-stroke-width':2,'circle-stroke-color':'white'}})
     map.resize()
     map.once('idle',()=>{
-      if(map.queryRenderedFeatures().some(f=>f.source!=='trip' && f.source!=='ink'))onReady()
+      if(map.queryRenderedFeatures().some(f=>f.source==='openmaptiles'))onReady()
       else onFailure()
     })
     ready=true
     draw()
   })
-  const resize=new ResizeObserver(()=>map.resize())
+  const resize=new ResizeObserver(()=>{map.resize();fitTrip()})
   resize.observe(element)
   return {update(props){latest=props;draw()},remove(){if(frame)cancelAnimationFrame(frame);themeObserver.disconnect();resize.disconnect();map.getCanvas().removeEventListener('webglcontextlost',onFailure);map.remove()}}
 }

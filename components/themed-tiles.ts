@@ -10,11 +10,13 @@ export function themedTiles(dark:boolean){
     const light=(.299*r+.587*g+.114*b)/255
     const water=b>r+8 && g>r+7 && b>=g-8
     const green=g>r+4 && g>b+9
-    if(dark){
+    const artery=r>211 && g>=132 && b<206 && r-b>=34 && g<=r+10
+    if(artery){pixel=dark?[179,151,88]:[255,227,153]}
+    else if(dark){
       const shade=(1-light)**1.45
       pixel=water?[30,76,104]:green?[31,72,64]:[23+185*shade,40+178*shade,60+168*shade]
     }else if(water||green){pixel=[r,g,b]}
-    else{const n=light*255;pixel=[n,n,n]}
+    else{const n=light*255;pixel=[n+1,n,n-2]}
     palette.set(key,pixel)
     return pixel
   }
@@ -44,5 +46,5 @@ export function themedTiles(dark:boolean){
       return canvas
     }
   }
-  return new BaseTiles({maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'})
+  return new BaseTiles({maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'})
 }

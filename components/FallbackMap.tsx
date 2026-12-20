@@ -4,12 +4,13 @@ import L from 'leaflet'
 import type { Point, Route } from '../lib/planner'
 
 import {rideColor} from '../lib/ride-color'
-import {themedTiles} from './themed-tiles'
+import {leafletBase} from './leaflet-base'
 const latLng = ([lng,lat]:Point):L.LatLngTuple => [lat,lng]
 
 export default function CommuteMap({position,origin,destination,routes,onPin}:{position?:Point;origin?:Point;destination?:Point;routes:Route[];onPin:(point:Point)=>void}) {
   const container = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map>()
+  const background=useRef<ReturnType<typeof leafletBase>>()
   const overlay = useRef<L.FeatureGroup>()
   const pin = useRef(onPin)
   const lastRide=useRef('')
@@ -19,11 +20,8 @@ export default function CommuteMap({position,origin,destination,routes,onPin}:{p
     if(!container.current) return
     const instance = L.map(container.current,{scrollWheelZoom:true,touchZoom:true,doubleClickZoom:true,zoomControl:false}).setView([14.592,121.1],12)
     L.control.zoom({position:'bottomright'}).addTo(instance)
-    let tiles=themedTiles(document.documentElement.dataset.theme==='dark').addTo(instance)
-    const observer=new MutationObserver(()=>{
-      tiles.remove()
-      tiles=themedTiles(document.documentElement.dataset.theme==='dark').addTo(instance)
-    })
+    background.current=leafletBase(instance,document.documentElement.dataset.theme==='dark',false)
+    const observer=new MutationObserver(()=>background.current?.theme(document.documentElement.dataset.theme==='dark'))
     observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']})
     overlay.current = L.featureGroup().addTo(instance)
     instance.on('click',({latlng}:L.LeafletMouseEvent)=>pin.current([latlng.lng,latlng.lat]))
@@ -33,6 +31,7 @@ export default function CommuteMap({position,origin,destination,routes,onPin}:{p
     return ()=>{observer.disconnect();resize.disconnect();instance.remove();map.current=undefined;overlay.current=undefined}
   },[])
 
+  useEffect(()=>{background.current?.update(routes)},[routes])
   useEffect(()=>{
     if(!map.current || !overlay.current) return
     const group=overlay.current
