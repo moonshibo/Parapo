@@ -106,7 +106,7 @@ function baseColor(layer,dark){
 
 export function installCommuterStyle(map){
   const base=map.getStyle().layers
-  const font=base.map(l=>l.layout?.['text-font']).find(f=>Array.isArray(f)&&f.length&&f.every(x=>typeof x==='string')) || ['Noto Sans Regular']
+  const font=base.map(l=>l.layout?.['text-font']).find(f=>Array.isArray(f)&&f.length&&f.every(x=>typeof x==='string') && /regular/i.test(f[0])) || ['Noto Sans Regular']
   registerBadges(map)
   map.addSource('commuter-places',{type:'geojson',data:{type:'FeatureCollection',features:[]}})
   for(const l of base)if(l['source-layer']==='poi')map.setLayoutProperty(l.id,'visibility','none')
@@ -117,6 +117,9 @@ export function installCommuterStyle(map){
     const key={background:'background-color',fill:'fill-color',line:'line-color',symbol:'text-color'}[l.type]
     if(!key)continue
     paint.push([l.id,key,baseColor(l,false)??map.getPaintProperty(l.id,key)??null,baseColor(l,true)])
+    if(l.type==='fill' && l['source-layer']==='building'){
+      paint.push([l.id,'fill-outline-color','#e2e0db','#2b4053'])
+    }
     if(l.type==='symbol'){
       paint.push([l.id,'text-halo-color','#ffffff','#152738'])
       if(l.id.startsWith('pp-'))map.setPaintProperty(l.id,'text-halo-width',l.source==='commuter-places'?2:1.5)
