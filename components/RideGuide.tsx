@@ -4,10 +4,11 @@ import {felixWalk,jennyWalk,junctionWalk,riderNotes} from '../lib/road-landmarks
 import {modes,type findTrips} from '../lib/planner'
 import {stationName} from '../lib/rail'
 type Ride=ReturnType<typeof findTrips>[number]
-export function RideGuide({boardPicker,legs,to,guided=true,expanded=false,onExit}:{boardPicker?:React.ReactNode;guided?:boolean;expanded?:boolean;legs:Ride[];to:string;onExit?:()=>void}){
-  const [step,setStep]=useState(0)
+export function RideGuide({boardPicker,legs,to,guided=true,expanded=false,onExit,initialStep=0,onStep}:{initialStep?:number;onStep?:(step:number)=>void;boardPicker?:React.ReactNode;guided?:boolean;expanded?:boolean;legs:Ride[];to:string;onExit?:()=>void}){
+  const [step,setStep]=useState(initialStep)
   function advance(index:number) {
     setStep(index)
+    onStep?.(index)
     const sheet=document.querySelector('.trip-screen .trip-sheet')
     if(sheet) sheet.scrollTop=0
   }

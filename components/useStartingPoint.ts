@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react'
 import type {Point} from '../lib/planner'
 
-type Fix = {point:Point; accuracy:number}
+export type Fix = {point:Point; accuracy:number; timestamp:number}
 
 export function locationError(code:number) {
   if (code === 1) return 'Allow location in site settings or pin your start.'
@@ -10,7 +10,7 @@ export function locationError(code:number) {
 }
 
 // Keep planning a one-time action. A moving rider must not move the trip origin.
-export function useStartingPoint(onStart:(point:Point)=>void) {
+export function useStartingPoint(onStart:(point:Point,fix:Fix)=>void) {
   const [busy,setBusy] = useState(false)
   const [candidate,setCandidate] = useState<Fix>()
   const [message,setMessage] = useState('')
@@ -25,7 +25,7 @@ export function useStartingPoint(onStart:(point:Point)=>void) {
 
   function accept(fix:Fix) {
     reset()
-    onStart(fix.point)
+    onStart(fix.point,fix)
     setMessage('Your location · ±'+Math.ceil(fix.accuracy)+' m')
   }
 
@@ -60,11 +60,11 @@ export function useStartingPoint(onStart:(point:Point)=>void) {
     try {
       watch=navigator.geolocation.watchPosition(({coords,timestamp})=>{
         const {latitude,longitude,accuracy}=coords
-        if(!active || Date.now()-timestamp>30000 ||
+        if(!active || !Number.isFinite(timestamp) || timestamp>Date.now()+1000 || Date.now()-timestamp>30000 ||
           ![latitude,longitude,accuracy].every(Number.isFinite) || accuracy<0 ||
           Math.abs(longitude)>180 || Math.abs(latitude)>90 ||
           (best && accuracy>=best.accuracy))return
-        best={point:[longitude,latitude],accuracy}
+        best={point:[longitude,latitude],accuracy,timestamp}
         if(accuracy<=100)accept(best)
         else {
           setCandidate(best)

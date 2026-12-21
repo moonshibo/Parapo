@@ -107,11 +107,11 @@ function isLoobTransfer(routes:Route[],origin:Point,destination:Point){
     return here.nearest<350 && here.position<along(r.points,junction[2]).position
   })
 }
-export function findTrips(routes:Route[], origin:Point, destination:Point,boardAt?:Stop) {
+export function findTrips(routes:Route[], origin:Point, destination:Point,boardAt?:Stop,namedOnly=false) {
   const span=meters(origin,destination)
   const viaJunction=isLoobTransfer(routes,origin,destination)
   const candidates = routes.flatMap(service => {
-    const route=roadAccess(service,origin,destination)
+    const route=namedOnly?service:roadAccess(service,origin,destination)
     if(route.mode!=='rail' && along(route.points,origin).nearest>1200) return []
     const exactStation = route.mode==='rail' && route.stops.find(stop=>meters(origin,stop[2])<=80)
     let best: {route:Route;board:Stop;exit:Stop;first:number;last:number;ride:number;minutes:number} | undefined
@@ -166,22 +166,22 @@ export function pointFromText(value:string): Point | undefined {
 }
 
 
-export function connections(routes:Route[], origin:Point, destination:Point) {
+export function connections(routes:Route[], origin:Point, destination:Point,namedOnly=false) {
   const viaJunction=isLoobTransfer(routes,origin,destination)
-  const direct = findTrips(routes,origin,destination)
+  const direct = findTrips(routes,origin,destination,undefined,namedOnly)
   const options = []
   const span=meters(origin,destination)
   const departures=routes.filter(route=>route.stops.some(s=>meters(origin,s[2])<=1200))
   const arrivals=routes.filter(route=>route.stops.some(s=>meters(destination,s[2])<=1200))
   for (const first of departures) {
     for (const stop of first.stops.slice(1)) {
-      const inbound = findTrips([first],origin,stop[2])[0]
+      const inbound = findTrips([first],origin,stop[2],undefined,namedOnly)[0]
       if (!inbound || inbound.exit !== stop || inbound.ride < 500) continue
       // Never ride past the destination and then transfer back to it.
       const stops=inbound.route.stops
       const previous=stops.slice(stops.indexOf(inbound.board),stops.indexOf(stop))
       if(previous.some(s=>meters(s[2],destination)<=150))continue
-      for (const onward of findTrips(arrivals,stop[2],destination)) {
+      for (const onward of findTrips(arrivals,stop[2],destination,undefined,namedOnly)) {
         if(first.id==='rtu-stella' && onward.board[0]!==stop[0])continue
         if(viaJunction && onward.last>400)continue
         if(onward.route.id==='junction-loob' && !stop[0].startsWith('Cainta Junction'))continue

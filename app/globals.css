@@ -512,3 +512,57 @@ body:has(.ride-screen) > .policy-links {display:none}
 .boarding-options button {display:block;min-height:44px;text-align:left;padding:6px 0}
 .boarding-options button[aria-pressed=true] {font-weight:700}
 .boarding-options button[aria-pressed=true]::before {content:'✓ '}
+
+
+/* Trip recovery is available even when the guide is collapsed. */
+.recover-start,.undo-recovery {
+  min-height:44px;color:var(--forest);font-size:14px;font-weight:650;
+  border-radius:12px;padding:0 12px;white-space:nowrap;
+}
+.trip-card>.recover-start {width:100%;margin-top:8px;border:1px solid var(--line)}
+.map-bar .recover-start {width:auto;border-radius:14px;background:var(--white)}
+.undo-recovery {text-decoration:underline;text-underline-offset:3px}
+@media(max-width:375px){
+  .ride-screen .map-bar {inset-inline:8px;gap:5px}
+  .map-bar .map-brand,.map-bar .recover-start {padding-inline:8px;font-size:14px}
+  .map-brand svg {display:none}
+}
+body:has(dialog.recovery[open]) {overflow:hidden}
+dialog.recovery {
+  --help-accent:#1e6046;
+  margin:auto;width:min(460px,calc(100% - 32px));max-width:none;
+  max-height:88dvh;padding:0 22px 22px;border:0;border-radius:22px;
+  background:var(--white);color:var(--forest);box-shadow:0 16px 60px #101b2130;
+  font-size:15px;line-height:1.45;overscroll-behavior:contain;overflow-wrap:anywhere;
+}
+html[data-theme=dark] dialog.recovery {--help-accent:#a5e5cb}
+.recovery::backdrop {background:rgb(11 28 32 / 48%)}
+.recovery[open],.recovery fieldset,.help-ride {display:grid;gap:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.recovery button {min-height:46px;line-height:1.35;font-weight:600}
+.recovery button:not(.primary) {color:var(--help-accent)}
+.recovery svg {width:19px;height:19px;flex-shrink:0}
+.help-head {position:sticky;top:0;background:var(--white);z-index:1100;display:flex;align-items:center;gap:6px;padding-top:12px}
+.help-head h2 {font-size:21px;letter-spacing:-.03em;line-height:1.2;flex:1;outline:none}
+.help-head button {display:grid;place-items:center;min-width:44px;margin-inline:-8px}
+.help-dest,.help-option,.help-tools button,.help-skip {display:flex;align-items:center;gap:10px}
+.help-dest {font-weight:600}
+.help-option,.help-tools button {padding:10px 12px;border:1px solid var(--line);border-radius:12px;text-align:left}
+.recovery .help-option {min-height:60px}
+.help-option svg:last-child {margin-left:auto}
+.help-option:hover,.help-tools button[aria-pressed=true],.recovery .place-options button:hover,.recovery .place-options button:focus-visible {background:var(--paper)}
+.help-tools {display:flex;gap:8px;font-size:14px}
+.help-tools button {flex:1;justify-content:center;padding:8px}
+.recovery .place-options {position:static;max-height:24dvh;box-shadow:none;z-index:auto}
+.recovery input:not([type=checkbox]) {font-size:16px;min-height:46px}
+.help-skip {min-height:44px;cursor:pointer}
+.help-skip input {width:20px;height:20px;flex:none}
+.recovery blockquote {padding:14px 16px;font-size:17px;font-weight:600;border-left:3px solid var(--help-accent);background:var(--paper);border-radius:0 10px 10px 0}
+.help-ride strong {font-size:22px;color:var(--help-accent);line-height:1.2}
+.help-near {display:grid;font-size:14px}
+.help-near button,.help-near p {padding:8px 0;text-align:left;border-bottom:1px solid var(--line)}
+.help-near small,.help-ride small {display:block;font-size:13px;color:var(--muted);font-weight:500}
+.help-map .live-canvas {position:relative;height:clamp(180px,34dvh,300px);width:100%;margin-top:8px}
+.recovery [role=alert] {font-weight:600;border-left:3px solid var(--orange);padding-left:10px}
+@media(max-width:600px) {
+  dialog.recovery {margin:auto 0 0;width:100%;max-height:92dvh;padding:0 18px max(20px,env(safe-area-inset-bottom));border-radius:22px 22px 0 0}
+}

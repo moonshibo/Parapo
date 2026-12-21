@@ -7,6 +7,8 @@ import {locationError} from './useStartingPoint'
 import type {Point} from '../lib/planner'
 
 type Props = {
+  recovery:ReactNode
+  undo:ReactNode
   choices:ReactNode
   guide:(guided:boolean,expanded:boolean,onExit:()=>void)=>ReactNode
   searchForm:(still:boolean)=>ReactNode
@@ -21,7 +23,7 @@ type Props = {
   pinning:boolean
 }
 
-export default function TripScreen({renderMap,summary,searchForm,guide,choices,options,onExit,onEdit,onLocate,locating,fromFix,pinning}:Props){
+export default function TripScreen({recovery,undo,renderMap,summary,searchForm,guide,choices,options,onExit,onEdit,onLocate,locating,fromFix,pinning}:Props){
   const [layers,setLayers]=useState<string[]>([])
   const {dark,setDark}=useTheme()
   const [guided,setGuided]=useState(true)
@@ -86,6 +88,7 @@ export default function TripScreen({renderMap,summary,searchForm,guide,choices,o
       {renderMap(position,layers,dark,accuracy)}
       <div className="map-bar">
         <button type="button" className="map-brand" aria-label="ParaPo · Open standard planner" onClick={onExit}><BusFront size={20}/>ParaPo</button>
+        {recovery}
         <button type="button" aria-pressed={dark} aria-label="Dark mode" onClick={()=>setDark(!dark)}>{dark?<Sun/>:<Moon/>}</button>
         <button type="button" aria-label="Map options" aria-expanded={settings} onClick={()=>{setSettings(!settings);setCollapsed(false)}}><SlidersHorizontal/></button>
       </div>
@@ -113,6 +116,7 @@ export default function TripScreen({renderMap,summary,searchForm,guide,choices,o
           </div>
           {message && <p className="fix-status" role="status">{message}
             {position && <button onClick={()=>fromFix(position)}>Use as start</button>}</p>}
+          {undo}
           {choices}
           {guide(guided,expanded,onExit)}
           {expanded && <RoadTraffic/>}
